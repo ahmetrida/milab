@@ -145,10 +145,13 @@ class PrivacyAndComparisonTests(unittest.TestCase):
         def report(identifier, times, context):
             return {
                 "run_id":identifier, "engine":"ollama", "engine_version":"fixture", "protocol_version":"fixture",
-                "platform":"fixture", "hardware":{}, "generation_options":{}, "prompt_sha256":"fixture", "prompt_count":1,
+                "platform":"fixture", "hardware":{"logical_cpus":2,"machine":"fixture","processor":"cpu"},
+                "generation_options":{"temperature":0,"seed":0,"num_predict":128},
+                "model_digest":"test-model", "load_policy":"warmup_and_repeat",
+                "prompt_sha256":"fixture", "prompt_count":1,
                 "model_identity":"matched_at_start_and_end", "status":"complete",
                 "runtime_observation":{"context_length":context, "vram_reported":False},
-                "samples":[{"prompt_index":0, "repeat":i+1, "warmup":False, "elapsed_ns":x, "output_tokens":4,
+                "samples":[{"prompt_index":0, "repeat":i+1, "warmup":False, "elapsed_ns":x, "output_tokens":4, "has_answer":True,
                             "done_reason":"stop"} for i,x in enumerate(times)],
             }
 

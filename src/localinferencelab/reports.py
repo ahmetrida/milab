@@ -122,7 +122,7 @@ def shareable_comparison(comparison: dict) -> dict:
                                 "right": sides["right"].get(field)})
         elif field in SHARED_REPORT_FIELDS or field in {"observed_context_length", "observed_vram_reported"}:
             differences.append({key: item[key] for key in ("field", "left", "right")})
-    public = {key: comparison[key] for key in ("delta_blockers", "prompts", "limits") if key in comparison}
+    public = {key: comparison[key] for key in ("method_version", "delta_blockers", "prompts", "limits") if key in comparison}
     return {**public, **sides, "condition_differences": differences}
 
 
