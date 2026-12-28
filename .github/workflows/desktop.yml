@@ -1,0 +1,40 @@
+name: Desktop checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/desktop.yml'
+      - 'apps/desktop/**'
+      - 'src/localinferencelab/**'
+      - 'pyproject.toml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  worker:
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install the locked worker builder
+        run: python -m pip install --only-binary=:all: --require-hashes -r apps/desktop/worker/requirements.txt
+      - run: python -m pip install --no-build-isolation --no-deps -e .
+      - name: Package the engine for this host
+        run: python apps/desktop/worker/build_worker.py
+      - name: Start the packaged worker in a fresh offline profile
+        run: python apps/desktop/worker/smoke.py
