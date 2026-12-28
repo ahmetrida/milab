@@ -14,11 +14,14 @@ MAX_RESPONSE_TEXT_BYTES = 8 * 1024 * 1024
 MIN_AVAILABLE_RAM_BYTES = 256 * 1024 * 1024
 
 
-def validate_prompts(items: object) -> None:
+def validate_prompts(items: object, *, preset: str | None = None, fingerprint: str | None = None) -> None:
     if not isinstance(items, list) or not 1 <= len(items) <= 100:
-        raise ValueError("Prompt file must contain 1 to 100 strings")
+        from .workloads import FULL, lookup
+
+        if preset != FULL or (items, fingerprint) != lookup(FULL).workload():
+            raise ValueError("Prompt file must contain 1 to 100 strings")
     for item in items:
-        if not isinstance(item, str) or not item.strip() or len(item) > 16000:
+        if not isinstance(item, str) or not item.strip() or "\x00" in item or len(item) > 16000:
             raise ValueError("Each prompt must be a nonempty string of at most 16000 characters")
         try:
             item.encode("utf-8")

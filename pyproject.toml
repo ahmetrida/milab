@@ -19,4 +19,5 @@ localinferencelab = "localinferencelab.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
+"localinferencelab" = ["tasks-v1.json"]
 "localinferencelab.workspace" = ["static/*", "templates/*.html"]

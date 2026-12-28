@@ -72,7 +72,7 @@ def run(
     observe_runtime: bool = False,
     cold_start: bool = False,
 ) -> dict:
-    validate_prompts(prompts)
+    validate_prompts(prompts, preset=preset, fingerprint=prompt_hash)
     validate_timeout(request_timeout, 600)
     validate_timeout(run_timeout)
     if type(repeats) is not int or not 1 <= repeats <= 20:

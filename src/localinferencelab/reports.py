@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TextIO
 
 from .catalogue import MODELS
-from .presets import PRESETS
+from .workloads import lookup
 from .preflight import check_output_path
 
 FORMATS = frozenset({"json", "csv", "html"})
@@ -86,7 +86,7 @@ def shareable_report(report: dict) -> dict:
     if model is None or digest != model.manifest or public.get("model_identity") == "changed":
         public["model"] = "Custom local model"
         public.pop("model_digest", None)
-    preset = PRESETS.get(public.get("preset"))
+    preset = lookup(public.get("preset"))
     if preset is None or public.get("prompt_sha256") != preset.workload()[1]:
         public.pop("prompt_sha256", None)
     if public.get("error"):

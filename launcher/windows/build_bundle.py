@@ -56,6 +56,7 @@ def build(output: Path, go: str):
             "launcher/windows/START-HERE.txt", *DOCUMENTATION,
         )
     ]
+    files.append(ROOT / "src" / "localinferencelab" / "tasks-v1.json")
     files += [path for path in (ROOT / "src").rglob("*") if path.is_file() and path.suffix in ASSET_SUFFIXES
               and not path.is_symlink() and "__pycache__" not in path.parts and ".egg-info" not in str(path)]
     fingerprint = sha256()
