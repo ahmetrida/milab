@@ -53,9 +53,9 @@ class WorkspaceFinderTests(TestCase):
         self.fail("Download did not reach " + desired)
 
     @patch("localinferencelab.workspace.models", return_value=[])
-    @patch("localinferencelab.workspace.downloads.model_disk_free", return_value=20 * GIB)
-    @patch("localinferencelab.workspace.downloads.verify_manifest")
-    @patch("localinferencelab.workspace.downloads.pull_model")
+    @patch("localinferencelab.downloads.model_disk_free", return_value=20 * GIB)
+    @patch("localinferencelab.downloads.verify_manifest")
+    @patch("localinferencelab.downloads.pull_model")
     def test_finder_is_offline_until_confirmed_and_can_stop_waiting(self, pull, verify, _disk, _models):
         from localinferencelab.workspace import create_app
 

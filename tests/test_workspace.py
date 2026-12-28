@@ -87,7 +87,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(self._request(f"/history/{run_id}").status_code, 404)
 
     @patch("localinferencelab.workspace.models", return_value=["fixture"])
-    @patch("localinferencelab.workspace.jobs.run")
+    @patch("localinferencelab.jobs.run")
     def test_post_starts_worker_and_shows_saved_result(self, run, _models):
         def complete(**kwargs):
             kwargs["history"].finish(kwargs["reserved_run_id"], "complete", None)
@@ -109,7 +109,7 @@ class WorkspaceTests(unittest.TestCase):
 
 
     @patch("localinferencelab.workspace.models", return_value=["fixture"])
-    @patch("localinferencelab.workspace.jobs.run")
+    @patch("localinferencelab.jobs.run")
     def test_active_job_page_exposes_its_poll_url_and_trial_count(self, run, _models):
         release = Event()
         entered = Event()
