@@ -32,7 +32,9 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install the locked worker builder
-        run: python -m pip install --only-binary=:all: --require-hashes -r apps/desktop/worker/requirements.txt
+        run: >-
+          python -m pip install --only-binary=:all: --require-hashes
+          -r apps/desktop/worker/requirements.txt
       - run: python -m pip install --no-build-isolation --no-deps -e .
       - name: Package the engine for this host
         run: python apps/desktop/worker/build_worker.py
