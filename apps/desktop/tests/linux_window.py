@@ -1,0 +1,90 @@
+"""Exercise the built native window via WebKitGTK's WebDriver on a private display."""
+
+from http.client import HTTPConnection
+import json
+import os
+from pathlib import Path
+import socket
+import sqlite3
+from subprocess import Popen, run
+from tempfile import TemporaryDirectory
+import time
+
+ELEMENT = "element-6066-11e4-a52e-4f735466cecf"
+APP = (Path(__file__).resolve().parents[1] / "src-tauri/target/debug/meridian").resolve()
+
+
+def check(home: Path):
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+    env = {**os.environ, "HOME": str(home), "XDG_DATA_HOME": str(home),
+           "XDG_CACHE_HOME": str(home / "cache"), "XDG_CONFIG_HOME": str(home / "config"),
+           "TAURI_WEBVIEW_AUTOMATION": "true"}
+    driver = Popen(["WebKitWebDriver", f"--port={port}"], env=env)
+
+    def send(method, url, body=None):
+        connection = HTTPConnection("127.0.0.1", port, timeout=40)
+        try:
+            raw = json.dumps(body).encode() if body is not None else None
+            connection.request(method, url, body=raw, headers={"Content-Type": "application/json"})
+            response = connection.getresponse()
+            value = json.load(response)["value"]
+            if response.status != 200:
+                raise RuntimeError(f"WebDriver failed at {url}: {str(value)[:500]}")
+            return value
+        finally:
+            connection.close()
+
+    session = None
+    try:
+        for _ in range(100):
+            try:
+                if send("GET", "/status")["ready"]:
+                    break
+            except ConnectionRefusedError:
+                time.sleep(0.1)
+        config = {"webkitgtk:browserOptions": {"binary": str(APP), "args": []}}
+        value = send("POST", "/session", {"capabilities": {"alwaysMatch": config}})
+        session = "/session/" + value["sessionId"]
+        send("POST", session + "/timeouts", {"implicit": 12000})
+
+        def element(selector):
+            found = send("POST", session + "/element", {"using": "css selector", "value": selector})
+            return session + "/element/" + found[ELEMENT]
+
+        def click(selector):
+            send("POST", element(selector) + "/click", {})
+
+        assert "Your device" in send("GET", element(".device h2") + "/text")
+        assert "Overview" in send("GET", element("#routeTitle") + "/text")
+        # An empty profile reaches this view only after the real packaged worker replies.
+        assert (home / "LocalInferenceLab" / "history.sqlite3").is_file()
+        with sqlite3.connect(home / "LocalInferenceLab" / "history.sqlite3") as db:
+            assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+            assert db.execute("SELECT count(*) FROM runs").fetchone() == (0,)
+        print("The bundled UI opened the packaged worker and an empty history.", flush=True)
+        click(".launch button.primary")
+        assert not send("GET", element("dialog[open] input#terms") + "/selected")
+        assert not send("GET", element("dialog[open] input#usage") + "/selected")
+        click('dialog[open] button[aria-label="Close dialog"]')
+        for screen in ("library", "lab", "results", "compare", "learn", "settings", "home"):
+            click(f'[data-focus="nav-{screen}"]')
+            element(f'[data-focus="nav-{screen}"][aria-current="page"]')
+        print("Native setup and all seven navigation destinations passed.", flush=True)
+        # A second launch focuses the original window and returns without opening another profile.
+        run([str(APP)], env=env, check=True, timeout=15)
+        assert "Overview" in send("GET", element("#routeTitle") + "/text")
+        print("A second launch returned to the original application.", flush=True)
+    finally:
+        try:
+            if session:
+                send("DELETE", session)
+        finally:
+            driver.terminate()
+            driver.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory(prefix="meridian-gui-") as folder:
+        check(Path(folder))

@@ -23,7 +23,12 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 35
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_BUILD_JOBS: '3'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -40,3 +45,39 @@ jobs:
         run: python apps/desktop/worker/build_worker.py
       - name: Start the packaged worker in a fresh offline profile
         run: python apps/desktop/worker/smoke.py
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install Linux webview and test display
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev webkit2gtk-driver xvfb dbus-x11
+      - name: Install locked renderer dependencies
+        working-directory: apps/desktop
+        run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: Type-check the renderer
+        working-directory: apps/desktop
+        run: npm run check
+      - name: Check settings and custom inputs
+        working-directory: apps/desktop
+        run: npm test
+      - name: Build the bundled renderer
+        working-directory: apps/desktop
+        run: npm run build
+      - name: Test the native host and its packaged worker
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --locked
+      - name: Build the desktop executable
+        working-directory: apps/desktop/src-tauri
+        run: cargo build --locked
+      - name: Drive the actual Linux window with WebKitGTK
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1600x1100x24" dbus-run-session -- python apps/desktop/tests/linux_window.py
+      - name: Exercise offline journeys and accessibility rules
+        if: runner.os == 'Linux'
+        working-directory: apps/desktop
+        run: |
+          npx playwright install chromium --with-deps
+          npm run test:ui
