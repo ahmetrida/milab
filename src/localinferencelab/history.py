@@ -240,6 +240,33 @@ class History:
             for run_id, created_at, status, report in rows
         ]
 
+    def page(self, query: str, offset: int, limit: int = 30) -> dict:
+        """Page through local metadata without reading prompts or loading every trial."""
+        if (not isinstance(query, str) or len(query) > 128 or not query.isprintable()
+                or type(offset) is not int or not 0 <= offset < 2**31 or not 1 <= limit <= 100):
+            raise ValueError("Use a shorter history search or return to the first page.")
+        where = """WHERE ? = '' OR instr(replace(lower(
+                id || ' ' || created_at || ' ' || status || ' ' ||
+                coalesce(json_extract(report, '$.model'), '') || ' ' ||
+                coalesce(json_extract(report, '$.preset'), 'custom prompts')
+            ), ' ', '-'), ?) > 0"""
+        term = query.strip().lower().replace(" ", "-")
+        # Match both human-readable preset names and their stored identifiers.
+        with self._connect(write=True) as db:
+            self._recover(db)
+            count = db.execute("SELECT COUNT(*) FROM runs " + where, (term, term)).fetchone()[0]
+            rows = db.execute(
+                "SELECT id, created_at, status, report FROM runs " + where
+                + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?", (term, term, limit, offset),
+            ).fetchall()
+        result = []
+        for key, created, status, data in rows:
+            report = json.loads(data)
+            result.append({"run_id": key, "created_at": created, "status": status,
+                           "model": report.get("model"), "preset": report.get("preset"),
+                           "prompt_count": report.get("prompt_count"), "repeats": report.get("repeats")})
+        return {"items": result, "offset": offset, "limit": limit, "total": count}
+
     def get(self, run_id: str) -> dict:
         with self._connect(write=True) as db:
             self._recover(db)

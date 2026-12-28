@@ -54,6 +54,28 @@ def _metadata_text(value: object, limit: int) -> str | None:
     return None
 
 
+def validate_settings(
+    repeats: int, output_tokens: int, temperature: float, seed: int, context_length: int | None,
+    request_timeout: float, run_timeout: float,
+) -> int | None:
+    validate_timeout(request_timeout, 600)
+    validate_timeout(run_timeout)
+    if type(repeats) is not int or not 1 <= repeats <= 20:
+        raise ValueError("Repeats must be between 1 and 20")
+    if type(output_tokens) is not int or not 1 <= output_tokens <= 2048:
+        raise ValueError("Output token limit must be between 1 and 2048")
+    if type(temperature) not in (float, int) or not 0 <= temperature <= 2:
+        raise ValueError("Temperature must be between 0 and 2")
+    if type(seed) is not int or not -1 <= seed <= 2_147_483_647:
+        raise ValueError("Seed must be between -1 and 2147483647")
+    if context_length is not None and (type(context_length) is not int or not 256 <= context_length <= 32768):
+        raise ValueError("Context length must be between 256 and 32768")
+    memory = available_ram_bytes()
+    if memory is not None and memory < MIN_AVAILABLE_RAM_BYTES:
+        raise ValueError("Available system RAM is below 256 MiB. Close other applications and retry.")
+    return memory
+
+
 def run(
     model: str,
     prompts: list[str],
@@ -80,21 +102,7 @@ def run(
     validate_prompts(prompts, preset=preset, fingerprint=prompt_hash)
     if think is not None and (type(think) is not bool or expected_digest is None):
         raise ValueError("Changing thinking requires a reviewed local model.")
-    validate_timeout(request_timeout, 600)
-    validate_timeout(run_timeout)
-    if type(repeats) is not int or not 1 <= repeats <= 20:
-        raise ValueError("Repeats must be between 1 and 20")
-    if type(output_tokens) is not int or not 1 <= output_tokens <= 2048:
-        raise ValueError("Output token limit must be between 1 and 2048")
-    if not math.isfinite(temperature) or not 0 <= temperature <= 2:
-        raise ValueError("Temperature must be between 0 and 2")
-    if type(seed) is not int or not -1 <= seed <= 2_147_483_647:
-        raise ValueError("Seed must be between -1 and 2147483647")
-    if context_length is not None and (type(context_length) is not int or not 256 <= context_length <= 32768):
-        raise ValueError("Context length must be between 256 and 32768")
-    memory = available_ram_bytes()
-    if memory is not None and memory < MIN_AVAILABLE_RAM_BYTES:
-        raise ValueError("Available system RAM is below 256 MiB. Close other applications and retry.")
+    memory = validate_settings(repeats, output_tokens, temperature, seed, context_length, request_timeout, run_timeout)
 
     expected = evaluation_answers(preset, prompts, prompt_hash)
     options = {"temperature": temperature, "seed": seed, "num_predict": output_tokens}
