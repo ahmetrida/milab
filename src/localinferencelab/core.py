@@ -16,7 +16,10 @@ from threading import Event
 from .evidence import OBSERVATION_VERSION
 from .history import History, utc_now
 from .metrics import phase_rate, summarize
-from .ollama import DEFAULT_REQUEST_TIMEOUT, RunCancelled, generate, installed_models, is_resident, request, runtime_observation
+from .ollama import (
+    DEFAULT_REQUEST_TIMEOUT, RunCancelled, generate, installed_models, is_resident,
+    local_capabilities, request, runtime_observation,
+)
 from .presets import evaluation_answers, exact_result
 from .preflight import (
     MAX_RESPONSE_TEXT_BYTES,
@@ -71,8 +74,12 @@ def run(
     reserved_run_id: str | None = None,
     observe_runtime: bool = False,
     cold_start: bool = False,
+    expected_digest: str | None = None,
+    think: bool | None = None,
 ) -> dict:
     validate_prompts(prompts, preset=preset, fingerprint=prompt_hash)
+    if think is not None and (type(think) is not bool or expected_digest is None):
+        raise ValueError("Changing thinking requires a reviewed local model.")
     validate_timeout(request_timeout, 600)
     validate_timeout(run_timeout)
     if type(repeats) is not int or not 1 <= repeats <= 20:
@@ -93,6 +100,7 @@ def run(
     options = {"temperature": temperature, "seed": seed, "num_predict": output_tokens}
     if context_length is not None:
         options["num_ctx"] = context_length
+    controls = {} if think is None else {"think": think}
     try:
         application_version = package_version("local-inference-lab")
     except PackageNotFoundError:
@@ -123,7 +131,7 @@ def run(
         "prompt_count": len(prompts),
         "repeats": repeats,
         "output_token_limit": output_tokens,
-        "generation_options": options,
+        "generation_options": {**options, **controls},
         "preflight_available_ram_bytes": memory,
         "request_timeout_seconds": request_timeout,
         "run_timeout_seconds": run_timeout,
@@ -177,6 +185,13 @@ def run(
             if version is None:
                 raise RuntimeError("Local Ollama returned an invalid version")
             digest = _metadata_text(metadata.get("digest"), 128)
+            if expected_digest is not None:
+                if not digest or digest != expected_digest:
+                    raise ValueError("The selected model changed after review. Refresh the library and review it again.")
+                local_capabilities(
+                    model, request("/api/show", {"model": model}, timeout=budget(), cancel=stop),
+                    context=context_length, think=think,
+                )
             details = metadata.get("details")
             quantization = details.get("quantization_level") if isinstance(details, dict) else None
             report.update(model_digest=digest, engine_version=version, quantization=_metadata_text(quantization, 64))
@@ -196,7 +211,7 @@ def run(
                                 raise RuntimeError("Ollama still lists the model as resident. Cold trial withheld.")
                         score = bool(expected) and repeat > 0
                         sample = generate(
-                            {"model": model, "prompt": prompt, "options": options},
+                            {"model": model, "prompt": prompt, "options": options, **controls},
                             timeout=budget(), cancel=stop, include_output=include_output or score,
                         )
                         if score:

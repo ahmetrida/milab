@@ -37,7 +37,7 @@ ANSWER_FIELDS = ("visible", "complete", "truncated", "partial", "no_answer",
 GROUP_FIELDS = ("prompt_index", "label", "unit", "attempted", "completed", "eligible",
                 "correct", *ANSWER_FIELDS, "count", "median", "min", "max", "iqr")
 SHARED_DETAILS = {
-    "generation_options": ("temperature", "seed", "num_predict", "num_ctx"),
+    "generation_options": ("temperature", "seed", "num_predict", "num_ctx", "think"),
     "runtime_observation": ("source", "context_length", "vram_reported"),
     "evaluation_summary": ("correct", "scored", "planned", "truncated", "no_answer", "status",
                            "incorrect", "accuracy", "coverage", "correct_over_plan"),

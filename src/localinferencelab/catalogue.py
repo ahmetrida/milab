@@ -52,24 +52,33 @@ MODELS = {
 }
 
 
+def hardware_fit(weights: int | None, machine: dict) -> dict:
+    """Short-context screening only. Never add dedicated VRAM and system RAM together."""
+    estimate = weights + 384 * MIB if weights else None
+    available = machine["ram_available"]
+    gpu_room = max((gpu["free"] for gpu in machine["gpus"]), default=None)
+    if not estimate:
+        label, reason = "Unverified", "No matching weight size is available. Verify the exact installed variant."
+    elif gpu_room is not None and gpu_room >= estimate + 512 * MIB:
+        label, reason = "Recommended", "Observed NVIDIA memory leaves room for a short-context trial."
+    elif available is None:
+        label, reason = "Unverified", "Available RAM could not be measured. Check free memory before a short trial."
+    elif available >= estimate + 768 * MIB:
+        label, reason = "Conditional", "Host RAM looks sufficient. GPU placement and speed remain unverified."
+    else:
+        label, reason = "Not Recommended", "Free memory is below the estimate. Free memory or try a smaller variant."
+    return {"estimate": estimate, "fit": label, "reason": reason}
+
+
 def recommendations(purpose: str, machine: dict) -> list[dict]:
+    # Preserve the wording used by the existing browser workspace.
+    labels = {"Recommended": "Likely fits", "Unverified": "Fit unknown",
+              "Conditional": "Try on CPU", "Not Recommended": "Limited headroom"}
     result = []
     for model in MODELS.values():
-        if purpose not in model.uses:
-            continue
-        # Weight size plus a conservative, non-measured runtime allowance at short context.
-        estimate = model.weight_bytes + 384 * MIB
-        available = machine["ram_available"]
-        gpu_room = max((gpu["free"] for gpu in machine["gpus"]), default=None)
-        if gpu_room is not None and gpu_room >= estimate + 512 * MIB:
-            label, reason = "Likely fits", "Observed NVIDIA VRAM leaves room for a short-context trial."
-        elif available is None:
-            label, reason = "Fit unknown", "Available host RAM could not be measured."
-        elif available >= estimate + 768 * MIB:
-            label, reason = "Try on CPU", "Host RAM looks sufficient. GPU placement and speed are unverified."
-        else:
-            label, reason = "Limited headroom", "Free memory is below the conservative estimate."
-        result.append({"model": model, "estimate": estimate, "fit": label, "reason": reason})
+        if purpose in model.uses:
+            fit = hardware_fit(model.weight_bytes, machine)
+            result.append({"model": model, **fit, "fit": labels[fit["fit"]]})
     return result
 
 
