@@ -32,6 +32,9 @@ pub fn save(path: &Path, format: Format, data: &[u8]) -> Result<(), Failure> {
 #[serde(tag = "site", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Resource {
     Ollama,
+    OllamaLicense,
+    ModelImport,
+    ModelFile,
     Models,
     Model { tag: String },
     Project,
@@ -42,6 +45,9 @@ pub enum Resource {
 impl Resource {
     pub fn url(self) -> Result<String, Failure> {
         match self {
+            Self::OllamaLicense => Ok("https://github.com/ollama/ollama/blob/main/LICENSE".into()),
+            Self::ModelImport => Ok("https://docs.ollama.com/import".into()),
+            Self::ModelFile => Ok("https://docs.ollama.com/modelfile".into()),
             Self::Ollama => Ok("https://ollama.com/download".into()),
             Self::Models => Ok("https://ollama.com/library".into()),
             Self::Model { tag }
