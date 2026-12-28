@@ -57,5 +57,7 @@ def exact_result(answer: str, expected: str, stop_reason: str | None) -> str:
         return "truncated"
     if not answer.strip():
         return "no_answer"
+    if stop_reason != "stop":
+        return "unverified"
     pieces = [" ".join(part.split()).casefold() for part in answer.split(",")]
     return "correct" if ", ".join(pieces) == expected else "incorrect"

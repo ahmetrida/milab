@@ -1,0 +1,121 @@
+"""Answer evidence for current streams and pre-observation SQLite histories.
+
+Raw fields are never rewritten. A length stop and an absent answer can both be
+true. In particular, an old nonempty frame can have contained just whitespace.
+"""
+
+from .presets import PRESETS
+
+INTERPRETATION_VERSION = "trial-evidence-v2"
+OBSERVATION_VERSION = "visible-text-v1"
+
+
+def is_measured(row: dict) -> bool:
+    return (not row.get("warmup") and not row.get("cold_start")
+            and type(row.get("repeat")) is int and row["repeat"] > 0)
+
+
+def verified_preset(report: dict) -> str | None:
+    name = report.get("preset")
+    preset = PRESETS.get(name)
+    if (preset is not None and report.get("prompt_count") == len(preset.prompts)
+            and report.get("prompt_sha256") == preset.workload()[1]):
+        return name
+    return None
+
+
+def has_exact_key(report: dict) -> bool:
+    return (report.get("evaluation") == "exact-answer-v1"
+            and verified_preset(report) == "exact-check-v1")
+
+
+def _visibility(row: dict) -> bool | None:
+    if type(row.get("has_answer")) is bool:
+        return row["has_answer"]
+    if isinstance(row.get("response"), str):
+        return bool(row["response"].strip())
+    # Earlier Exact Check versions trimmed before comparing non-truncated answers.
+    outcome = row.get("exact_result")
+    if outcome == "no_answer":
+        return False
+    if outcome in ("correct", "incorrect"):
+        return True
+    if "first_answer_ns" in row and row["first_answer_ns"] is None:
+        return False
+    return None
+
+
+def interpret(row: dict, *, keyed: bool, valid: bool) -> dict:
+    """Derive a view without changing what the runner observed or stored."""
+    complete = row.get("status", "complete") == "complete"
+    visible = _visibility(row) if complete else None
+    thinking = row.get("has_thinking")
+    if type(thinking) is not bool:
+        thinking = True if row.get("first_output_kind") in ("thinking", "thinking_and_answer") else None
+    stop = row.get("done_reason")
+    limited = stop == "length"
+    if not complete or visible is None:
+        answer = "unknown"
+    elif not visible:
+        answer = "thinking_only" if thinking else "no_answer"
+    elif limited:
+        answer = "partial"
+    elif stop == "stop":
+        answer = "complete"
+    else:
+        answer = "unresolved"
+
+    if not is_measured(row):
+        reason = "outside_measured_set"
+    elif not valid:
+        reason = "identity_changed"
+    elif not keyed:
+        reason = "not_scored"
+    elif not complete:
+        reason = "request_incomplete"
+    elif limited:
+        reason = "output_limit"
+    elif stop != "stop":
+        reason = "unverified_stop"
+    elif visible is not True:
+        reason = "no_answer" if visible is False else "unknown_answer"
+    elif row.get("exact_result") not in ("correct", "incorrect"):
+        reason = "missing_grade"
+    else:
+        reason = None
+    return {
+        **row,
+        "has_answer": visible,
+        "has_thinking": thinking,
+        "answer_state": answer,
+        "grade_eligible": reason is None,
+        "grade_reason": reason,
+        "grade": row["exact_result"] if reason is None else None,
+    }
+
+
+def answer_counts(completed: list[dict]) -> dict:
+    """Independent counts. No answer includes thinking-only responses."""
+    return {
+        "visible": sum(s["has_answer"] is True for s in completed),
+        "complete": sum(s["answer_state"] == "complete" for s in completed),
+        "truncated": sum(s.get("done_reason") == "length" for s in completed),
+        "partial": sum(s["answer_state"] == "partial" for s in completed),
+        "no_answer": sum(s["has_answer"] is False for s in completed),
+        "thinking_only": sum(s["answer_state"] == "thinking_only" for s in completed),
+        "unknown": sum(s["has_answer"] is None for s in completed),
+        "unresolved": sum(s["answer_state"] == "unresolved" for s in completed),
+    }
+
+
+def accuracy(completed: list[dict], planned: int, counts: dict) -> dict:
+    grades = [s["grade"] for s in completed if s["grade_eligible"]]
+    scored, correct = len(grades), grades.count("correct")
+    return {
+        "status": "scored" if scored else "inconclusive",
+        "correct": correct, "incorrect": scored - correct, "scored": scored, "planned": planned,
+        "accuracy": correct / scored if scored else None,
+        "coverage": scored / planned if planned else None,
+        "correct_over_plan": correct / planned if planned and scored else None,
+        "truncated": counts["truncated"], "no_answer": counts["no_answer"],
+    }
