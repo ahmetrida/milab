@@ -124,7 +124,7 @@ The default V1 plan uses one warm-up and three measured repetitions per prompt, 
 - Elapsed time and first streamed output use a monotonic client clock. A streamed frame is not a verified token boundary, and first output can be thinking rather than a visible answer.
 - Throughput depends on runtime-reported token counts and phase durations. Allocation snapshots do not establish continuous GPU placement, utilisation or power consumption.
 - Compare matching workloads and compatible conditions. A faster incomplete response does not establish a quality advantage.
-- Successful execution is not necessarily a completed answer. Thinking-only output and truncated responses require careful interpretation. Improved outcome classification and score eligibility are part of the v1.0 correction work.
+- Exact Check scores visible answers that stop normally. Accuracy uses eligible answers as its denominator. Coverage uses the original measured plan. With no eligible answers the result is inconclusive. Cut-offs can overlap with thinking-only or absent answers.
 
 [Architecture](docs/ARCHITECTURE.md) · [Model catalogue policy](docs/MODEL-CATALOGUE.md) · [Validation and limitations](docs/release/READINESS.md)
 

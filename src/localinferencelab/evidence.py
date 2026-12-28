@@ -119,3 +119,30 @@ def accuracy(completed: list[dict], planned: int, counts: dict) -> dict:
         "correct_over_plan": correct / planned if planned and scored else None,
         "truncated": counts["truncated"], "no_answer": counts["no_answer"],
     }
+
+
+def describe(execution: dict, answers: dict, evaluation: dict | None, *, valid: bool) -> dict:
+    """Plain-language statements shared by CLI, web, desktop and reports."""
+    n, total = execution["completed"], execution["planned"]
+    completion = (f"{n} of {total} measured requests completed." if total is not None
+                  else f"{n} measured requests completed. The original plan is unavailable.")
+    if not valid:
+        score = "Inconclusive. The model changed during the run. Combined results are withheld."
+    elif evaluation is None:
+        score = "Not scored. This workload has no verified answer key."
+    elif not evaluation["scored"]:
+        score = f"Inconclusive. No answers were eligible for scoring out of {total} planned."
+    else:
+        correct, scored = evaluation["correct"], evaluation["scored"]
+        score = (f"{correct} of {scored} eligible answers were correct ({evaluation['accuracy']:.1%}). "
+                 f"Coverage was {scored} of {total} planned. {correct} correct across the full plan.")
+    limits = (f"Output limit reached on {answers['truncated']} completed requests. "
+              f"{answers['partial']} had partial text. "
+              f"{answers['no_answer']} had no visible answer, including {answers['thinking_only']} with thinking only.")
+    if answers["unknown"]:
+        limits += f" Visibility is unknown for {answers['unknown']} older or incomplete observations."
+    if answers["unresolved"]:
+        limits += f" {answers['unresolved']} had visible text without a confirmed normal stop."
+    if answers["truncated"]:
+        limits += " These counts can overlap. A larger limit on a separate run may help and can take longer."
+    return {"completion": completion, "score": score, "limits": limits}

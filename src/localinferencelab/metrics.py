@@ -3,7 +3,7 @@
 from collections import Counter, defaultdict
 import statistics
 
-from .evidence import INTERPRETATION_VERSION, accuracy, answer_counts, has_exact_key, interpret, is_measured
+from .evidence import INTERPRETATION_VERSION, accuracy, answer_counts, describe, has_exact_key, interpret, is_measured
 
 NANOSECONDS = 1_000_000_000
 
@@ -76,12 +76,14 @@ def summarize(report: dict) -> dict:
         "not_attempted": outstanding if certain else None, "unrecorded": outstanding,
         "completion": len(completed) / planned if planned and outstanding is not None else None,
     }
+    evaluation = accuracy(completed, planned, flags) if keyed and valid else None
     return {
         **report, "samples": samples, "interpretation_version": INTERPRETATION_VERSION,
         "execution": execution, "answers": flags,
         "verified_unloaded_trials": len(cold),
         "unloaded_median_elapsed_seconds": statistics.median(cold) if cold else None,
-        "evaluation_summary": accuracy(completed, planned, flags) if keyed and valid else None,
+        "evaluation_summary": evaluation,
+        "findings": describe(execution, flags, evaluation, valid=valid),
         "prompt_metrics": _by_prompt(measured) if valid else [],
         "median_elapsed_seconds": elapsed["median"],
         "elapsed_range_seconds": [elapsed["min"], elapsed["max"]] if elapsed["count"] else None,
