@@ -1,0 +1,61 @@
+import { test, expect } from './session'
+import type { Page } from '@playwright/test'
+
+const tag = process.env.MERIDIAN_TEST_MODEL
+const screenshot = async (page: Page, name: string) => {
+  const dir = process.env.MERIDIAN_SCREENSHOTS
+  if (dir) await page.screenshot({ path: dir + '/' + name + '.png' })
+}
+
+test('reviews a real model, saves evidence and stops a second run in place', async ({ page, session }) => {
+  test.skip(!tag, 'Set MERIDIAN_TEST_MODEL to an installed local model for real inference.')
+  test.setTimeout(360000)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.locator('main').getByRole('button', { name: 'Connect Ollama' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('checkbox').nth(0).check()
+  await dialog.getByRole('checkbox').nth(1).check()
+  await dialog.getByRole('button', { name: 'Connect Ollama' }).click()
+  await expect(dialog).not.toBeVisible({ timeout: 15000 })
+  await button('Open Benchmark Lab').click()
+  await page.getByRole('combobox', { name: 'Model', exact: true }).selectOption(tag!)
+  await page.getByRole('button', { name: /Exact Check/ }).click()
+  await button('Review benchmark').click()
+  await expect(dialog).toContainText('Exact Check V1')
+  await screenshot(page, 'review')
+  await dialog.getByRole('button', { name: 'Start benchmark' }).click()
+  await screenshot(page, 'running')
+  await button('Open results').click({ timeout: 160000 })
+  await expect(page.getByText('9 of 9 measured requests completed.', { exact: false })).toBeVisible()
+  await screenshot(page, 'results')
+  await button('Export').click()
+  for (const format of ['HTML', 'CSV', 'JSON']) {
+    await page.getByRole('button', { name: new RegExp('^' + format) }).click()
+    await button('Save ' + format).click()
+    await expect.poll(() => session.reports.at(-1)?.format).toBe(format.toLowerCase())
+    expect(session.reports.at(-1)?.content).not.toContain('"processor":')
+  }
+  expect(JSON.parse(session.reports.at(-1)!.content).samples).toHaveLength(12)
+  await page.locator('#rail').getByRole('button', { name: 'Benchmark Lab', exact: true }).click()
+  await page.getByRole('button', { name: /Complete benchmark/ }).click()
+  await button('Review benchmark').click()
+  await dialog.getByRole('button', { name: 'Start benchmark' }).click()
+  await expect(page.getByText('Benchmark running', { exact: true })).toBeVisible()
+  await button('Model Library').first().click()
+  await page.getByRole('button', { name: /View progress/ }).click()
+  await button('Stop benchmark').click()
+  await button('Stop operation').click()
+  await expect(page.getByText('Benchmark cancelled', { exact: true })).toBeVisible({ timeout: 12000 })
+  await page.locator('#rail').getByRole('button', { name: 'Comparison' }).click()
+  await page.locator('.main-record').nth(1).click()
+  await expect(page.locator('.main-record').nth(1)).toBeDisabled()
+  await page.locator('.main-record').first().click()
+  await button('Compare selected').click()
+  await expect(page.getByText('Differences withheld')).toBeVisible()
+  await screenshot(page, 'comparison-live')
+  await button('Stop Meridian').click()
+  await expect(page.getByRole('heading', { name: 'What the runs show' })).toBeVisible()
+  await button('Start Meridian').click()
+  await expect(button('Stop Meridian')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What the runs show' })).toBeVisible()
+})
