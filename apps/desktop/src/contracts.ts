@@ -76,17 +76,19 @@ export interface Selection extends Settings {
   model: string
   digest: string
 }
-export interface Review {
+export interface Counts {
+  total: number
+  measured: number
+  warmups: number
+  unloaded: number
+}
+export interface Review extends Counts {
   review_id: string
   model: string
   digest: string
   version: string
   label: string
   prompts: string[]
-  total: number
-  measured: number
-  warmups: number
-  unloaded: number
   keyed: boolean
   maximum_output: number
   capabilities: { thinking: boolean; max_context: number | null }
@@ -95,6 +97,11 @@ export interface Review {
 }
 export interface Job {
   id: string
+  model: string | null
+  label: string
+  planned: number
+  completed: number
+  answers: Summary['answers']
   status: string
   finished: boolean
   total: number
@@ -252,6 +259,7 @@ export interface Commands {
   disconnect: [Empty, Library]
   refresh: [Empty, Library]
   activity: [Empty, Activity]
+  estimate: [{ prompts: number; repeats: number; cold_start: boolean }, Counts]
   history: [{ query: string; offset: number }, HistoryPage]
   detail: [{ id: string }, Result]
   review: [Selection, Review]

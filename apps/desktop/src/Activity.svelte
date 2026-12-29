@@ -9,7 +9,7 @@
   let status = $derived(run?.status || download?.state)
   let stopping = $derived(run?.cancel_requested || download?.cancel_requested)
   let problem = $derived(run?.error || download?.error)
-  let model = $derived(byTag(download?.model || ui.lastModel))
+  let model = $derived(byTag(download?.model || run?.model || ui.lastModel))
 </script>
 
 <section class="card stack activity">
@@ -17,8 +17,10 @@
     <div class="row heading">
       <Origami art={model?.art || 0} size={78} />
       <div class="group tight">
-        <span class="small">{model?.name || ui.lastModel || 'Local AI'}</span>
-        <h2>{run ? ui.lastLabel || 'Benchmark' : download ? 'Model download' : 'Checking progress'}</h2>
+        <span class="small">
+          {model?.name || run?.model || download?.model || ui.lastModel || 'Local AI'}
+        </span>
+        <h2>{run ? run.label || 'Benchmark' : download ? 'Model download' : 'Checking progress'}</h2>
       </div>
     </div>
   </div>
@@ -59,9 +61,29 @@
         max={download.total}
         value={download.completed}
       ></progress>{/if}
-    {#if run}<p class="small">
-        Progress counts saved trials, including warm-ups and any unloaded trials. Results separate completed
-        requests from scorable answers.
+    {#if run}
+      <dl class="observations">
+        <div>
+          <dt>Measured requests completed</dt>
+          <dd>{number(run.completed)} of {number(run.planned)}</dd>
+        </div>
+        <div>
+          <dt>Answers with a normal stop</dt>
+          <dd>{number(run.answers.complete)}</dd>
+        </div>
+        <div>
+          <dt>Output limit reached</dt>
+          <dd>{number(run.answers.truncated)}</dd>
+        </div>
+        <div>
+          <dt>Thinking only</dt>
+          <dd>{number(run.answers.thinking_only)}</dd>
+        </div>
+      </dl>
+      <p class="small">
+        The progress bar includes warm-ups and unloaded trials. The counts below it cover measured requests
+        only. Thinking can reach the limit without producing an answer. Final scores depend on the completed
+        run and its answer key.
       </p>
     {:else if download}<p class="small">
         Only observed transfer bytes are shown. Ollama may reuse existing layers. The final model digest
@@ -114,6 +136,30 @@
     display: block;
     width: 100%;
     height: 13px;
+  }
+  .observations {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+    gap: 16px;
+    margin: 8px 0;
+  }
+  .observations div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .observations dt {
+    font-size: 0.92rem;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .observations dd {
+    text-align: left;
+    margin: 0;
+    font-size: 1.55rem;
+    font-weight: 580;
+    font-variant-numeric: tabular-nums;
   }
   .actions {
     margin-top: auto;

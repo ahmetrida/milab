@@ -1,5 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
+  import type { Counts } from './contracts'
+  import { call, message } from './bridge'
   import {
     Check,
     ArrowRight,
@@ -40,6 +42,31 @@
   let model = $derived(byTag(lab.model))
   let test = $derived(workload())
   let count = $derived(test?.prompts.length ?? lab.custom.length)
+  let counts = $state<Counts>()
+  let countError = $state('')
+
+  $effect(() => {
+    const prompts = count
+    const { repeats, cold_start } = lab.params
+    counts = undefined
+    countError = ''
+    if (!prompts || !Number.isInteger(repeats) || repeats < 1 || repeats > 20 || ui.route !== 'lab') return
+    let current = true
+    const timer = setTimeout(() => {
+      void call('estimate', { prompts, repeats, cold_start }).then(
+        (result) => {
+          if (current) counts = result
+        },
+        (e) => {
+          if (current) countError = message(e)
+        }
+      )
+    }, 120)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  })
   let prompts = $state<HTMLDetailsElement>()
   let settings = $state<HTMLDetailsElement>()
   function select(tag: string) {
@@ -193,13 +220,20 @@
         <dl>
           <dt>Context</dt>
           <dd>{number(lab.params.context_length)} tokens</dd>
-          <dt>Warm-ups</dt>
-          <dd>1 per prompt</dd>
+          {#if counts}
+            <dt>Planned trials</dt>
+            <dd data-testid="trial-plan">
+              {number(counts.total)} total · {number(counts.measured)} measured
+            </dd>
+            <dt>Warm-ups</dt>
+            <dd>{number(counts.warmups)}</dd>
+            {#if counts.unloaded}<dt>Unloaded trials</dt>
+              <dd>{number(counts.unloaded)}</dd>{/if}
+          {/if}
           <dt>Thinking</dt>
           <dd>{lab.params.think === null ? 'Model default' : lab.params.think ? 'On' : 'Off'}</dd>
-          {#if lab.params.cold_start}<dt>Unloaded trial</dt>
-            <dd>1 per prompt</dd>{/if}
         </dl>
+        {#if countError}<p class="callout warn" role="status">{countError}</p>{/if}
         <div class="wrap">
           <button class="link" onclick={() => show(prompts)}>
             {lab.mode === 'custom' ? 'Open editor' : 'Inspect prompts'}<ArrowRight size={16} />

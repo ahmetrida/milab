@@ -92,3 +92,33 @@ test('mobile drawer, dark theme and reduced motion work without overflow', async
   }
   expect(session.errors).toEqual([])
 })
+
+test('plans every phase offline and keeps explicit limits separate from temperature edits', async ({
+  page,
+  session
+}) => {
+  await page.locator('#rail').getByRole('button', { name: 'Benchmark Lab', exact: true }).click()
+  const plan = page.getByTestId('trial-plan')
+  await expect(plan).toHaveText('12 total · 9 measured')
+  await page.getByText('Advanced settings', { exact: true }).click()
+  const limit = page.getByRole('spinbutton', { name: /Output limit/ })
+  await page.getByRole('spinbutton', { name: /Temperature/ }).fill('0.2')
+  await page.getByRole('button', { name: /Complete benchmark/ }).click()
+  await expect(plan).toHaveText('480 total · 360 measured')
+  await expect(limit).toHaveValue('1024')
+  await page.getByRole('checkbox', { name: /Include a cold start/ }).check()
+  await expect(plan).toHaveText('600 total · 360 measured')
+  await page.getByRole('button', { name: /Task benchmark/ }).click()
+  await page
+    .getByRole('combobox', { name: 'Task', exact: true })
+    .selectOption({ label: 'Instruction following' })
+  await page.getByRole('combobox', { name: 'Difficulty' }).selectOption({ label: 'All' })
+  await expect(plan).toHaveText('60 total · 36 measured')
+  await limit.fill('150')
+  await page.getByRole('button', { name: /Quick Check/ }).click()
+  await expect(plan).toHaveText('15 total · 9 measured')
+  await expect(limit).toHaveValue('150')
+  await page.getByRole('spinbutton', { name: /Measured repeats/ }).fill('0')
+  await expect(plan).toHaveCount(0)
+  expect(session.network).toHaveLength(0)
+})

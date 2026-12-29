@@ -12,7 +12,7 @@ import type {
   Theme,
   Workload
 } from './contracts'
-import { freshPreferences, parsePreferences, preferenceKey } from './preferences'
+import { defaults, freshPreferences, parsePreferences, preferenceKey } from './preferences'
 import { descriptions, lessons } from './learning.json'
 export { descriptions, lessons }
 
@@ -155,7 +155,7 @@ export const ui = $state({
     custom: [] as string[],
     draft: '',
     promptPage: 0,
-    changed: false,
+    changed: prefs.config.output_tokens !== defaults.output_tokens,
     info: '',
     error: ''
   },

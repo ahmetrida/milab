@@ -15,8 +15,10 @@ import { workloadId } from './models'
 import { agreementVersion } from './preferences'
 import type { Activity, Destination, Library } from './contracts'
 
+let disconnected: Library | undefined
 const art = [0, 1, 2, 3, 4, 5, 1, 2, 1, 1, 3, 3, 7, 6, 5, 0]
 function updateLibrary(value: Library) {
+  if (!value.version) disconnected = value
   ui.version = value.version || ''
   ui.online = !!value.version
   ui.device = value.machine
@@ -36,16 +38,16 @@ function updateLibrary(value: Library) {
     const preferred = ui.inventory.find(
       (m) => m.tag === prefs.defaultModel && m.digest === prefs.defaultDigest && usable(m)
     )
-    const suggested = ui.inventory.find((m) => usable(m) && !m.external && m.fit !== 'Not Recommended')
-    const first = preferred || suggested || ui.inventory.find(usable)
+    const suggested = ui.inventory.find((m) => usable(m) && !m.external && m.fit === 'Recommended')
+    const first = preferred || suggested
     if (first) {
       ui.lab.model = first.tag
       ui.lab.digest = first.digest || ''
       ui.lab.info = preferred
         ? 'Your preferred local model.'
-        : first.external
-          ? 'External installation. Verify its source before use.'
-          : 'Selected from your installed text models. You can change it below.'
+        : 'Selected an installed model with a recommended fit. You can change it below.'
+    } else if (ui.inventory.length) {
+      ui.lab.info = 'Check the source and fit of an installed model, then choose it here.'
     }
   }
 }
@@ -55,14 +57,15 @@ export async function recent() {
 }
 let pollTimer: ReturnType<typeof setTimeout>
 let watching = false
+let checkAgain = false
 function track(a: Activity) {
   ui.activity = a
   if (a.run && !a.run.finished) {
     ui.jobs = {
       kind: 'run',
       id: a.run.id,
-      model: ui.lastModel || 'Local benchmark',
-      label: ui.lastLabel || 'Benchmark running',
+      model: a.run.model || 'Local benchmark',
+      label: a.run.label,
       owned: a.run.owned
     }
   } else if (a.download?.state === 'running') {
@@ -75,6 +78,8 @@ function track(a: Activity) {
     }
   } else ui.jobs = null
   if (ui.jobs) {
+    ui.lastModel = ui.jobs.model
+    ui.lastLabel = ui.jobs.label
     ui.lastJob = ui.jobs.id
     ui.lastKind = ui.jobs.kind
   }
@@ -83,7 +88,10 @@ export function stopWatching() {
   clearTimeout(pollTimer)
 }
 export async function watch() {
-  if (watching) return
+  if (watching) {
+    checkAgain = true
+    return
+  }
   watching = true
   stopWatching()
   try {
@@ -92,9 +100,10 @@ export async function watch() {
     const before = ui.lastJob
     track(data)
     if (before && !ui.jobs) {
-      await recent()
+      if (ui.modal === 'cancel' || ui.modal === 'stop') closeDialog(true)
       if (ui.stopped && ui.online) updateLibrary(await call('disconnect', {}))
-      if (ui.lastKind === 'download' && ui.online) updateLibrary(await call('refresh', {}))
+      await recent()
+      if (ui.lastKind === 'download' && ui.online) await refreshLibrary()
       if (ui.route !== 'work') {
         if (ui.lastKind === 'run')
           toast(
@@ -109,7 +118,10 @@ export async function watch() {
     ui.pollError = message(e)
   } finally {
     watching = false
-    if (ui.jobs && !ui.pollError) pollTimer = setTimeout(watch, 650)
+    if (checkAgain) {
+      checkAgain = false
+      void watch()
+    } else if (ui.jobs && !ui.pollError) pollTimer = setTimeout(watch, 650)
   }
 }
 export async function initialize() {
@@ -162,8 +174,7 @@ export async function connect() {
     closeDialog(true)
     toast('Connected to Ollama ' + ui.version + '.')
   } catch (e) {
-    ui.fault = message(e)
-    ui.online = false
+    loseConnection(e)
     if (ui.modal !== 'setup') openDialog('setup')
   } finally {
     ui.connecting = false
@@ -185,22 +196,33 @@ export function power() {
   else if (prefs.accepted === agreementVersion) void connect()
   else openDialog('setup')
 }
+function loseConnection(e: unknown) {
+  ui.fault = message(e)
+  if (disconnected) {
+    // Restore every catalogue entry, including previously installed tags.
+    // The device reading keeps its original timestamp until the next refresh.
+    updateLibrary({ ...disconnected, machine: ui.device ?? disconnected.machine })
+  } else {
+    ui.online = false
+    ui.version = ''
+    ui.inventory = []
+  }
+}
+
+async function refreshLibrary() {
+  try {
+    updateLibrary(await call('refresh', {}))
+    ui.fault = ''
+  } catch (e) {
+    loseConnection(e)
+    throw e
+  }
+}
+
 export async function refresh() {
   await runAction(async () => {
-    try {
-      updateLibrary(await call('refresh', {}))
-      ui.fault = ''
-      toast('Device and model information refreshed.')
-    } catch (e) {
-      ui.fault = message(e)
-      if (ui.online) {
-        ui.online = false
-        ui.version = ''
-        ui.inventory = []
-        ui.models = ui.models.filter((m) => !m.local)
-      }
-      throw e
-    }
+    await refreshLibrary()
+    toast('Device and model information refreshed.')
   })
 }
 export async function review() {
@@ -266,7 +288,8 @@ export async function cancel(stop = false) {
   const task = ui.jobs
   if (!task?.owned) return
   await runAction(async () => {
-    track(await call('cancel', { id: task.id }))
+    const activity = await call('cancel', { id: task.id })
+    track(activity)
     closeDialog(true)
     if (stop) ui.stopped = true
     await watch()

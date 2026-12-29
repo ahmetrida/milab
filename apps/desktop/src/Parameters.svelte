@@ -65,7 +65,7 @@
   ] as const
   function step(k: (typeof fields)[number]['key'], n: number, a: number, b: number) {
     const value = p[k] ?? defaults[k]
-    if (!forSettings) ui.lab.changed = true
+    if (!forSettings && k === 'output_tokens') ui.lab.changed = true
     p[k] = increment(value, n, a, b)
   }
   let problem = $derived(
@@ -94,7 +94,7 @@
           min={f.min}
           max={f.max}
           oninput={() => {
-            if (!forSettings) ui.lab.changed = true
+            if (!forSettings && f.key === 'output_tokens') ui.lab.changed = true
           }}
           bind:value={p[f.key]}
         />
@@ -142,7 +142,7 @@
       class="link"
       onclick={() => {
         Object.assign(p, forSettings ? defaults : prefs.config)
-        if (!forSettings) ui.lab.changed = false
+        if (!forSettings) ui.lab.changed = prefs.config.output_tokens !== defaults.output_tokens
       }}
     >
       <RotateCcw size={16} />{forSettings ? 'Use original values' : 'Reset to my defaults'}

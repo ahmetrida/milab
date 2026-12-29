@@ -15,6 +15,7 @@
   let searchTimer: ReturnType<typeof setTimeout>
   let comparing = $derived(ui.route === 'compare')
   let page = $derived(ui.history)
+  let activeJob = $derived(ui.jobs?.id)
   let term = $state(ui.resultQuery)
   let localHits = $derived(
     (page?.items || [])
@@ -56,7 +57,7 @@
       offset = ui.resultOffset,
       id = ui.activeId
     const refresh = revision,
-      active = ui.jobs?.id
+      active = activeJob
     let current = true
     error = ''
     if (route === 'details' || route === 'report') {
