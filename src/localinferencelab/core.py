@@ -29,6 +29,7 @@ from .preflight import (
     read_prompt_file,
     validate_prompts,
 )
+from .workloads import custom_prompt_identity
 
 DEFAULT_RUN_TIMEOUT = 1800
 MAX_ELAPSED_TIMEOUT = 7200
@@ -154,6 +155,8 @@ def run(
             "Available RAM is a host snapshot. It does not establish model fit.",
         ],
     }
+    if preset is None:
+        report["custom_prompt_identity"] = custom_prompt_identity(prompts)
     run_id = reserved_run_id
     if history is not None:
         if run_id is None:

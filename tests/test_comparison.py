@@ -2,6 +2,7 @@ import unittest
 from copy import deepcopy
 
 from localinferencelab.comparison import compare_runs
+from localinferencelab.workloads import custom_prompt_identity
 
 
 def run_fixture(run_id: str) -> dict:
@@ -66,6 +67,32 @@ class ComparisonTests(unittest.TestCase):
         result = compare_runs(first, second)
         self.assertEqual(result["prompts"], [])
         self.assertIn("Prompt fingerprints or counts do not match", result["delta_blockers"])
+
+    def test_logical_identity_is_versioned_and_never_uses_an_invalid_value_as_a_match(self):
+        identity = custom_prompt_identity(["one", "é", "a\tb"])
+        self.assertEqual(
+            identity, "ordered-utf8-v1:7adf6e5eb57defa1f5d7d8c03dc8d05b875e681b6fc18cc2a06d636c158bad29"
+        )
+        for invalid in (None, {}, "", "unknown:" + "a" * 64, identity[:-1], identity.upper()):
+            with self.subTest(invalid=invalid):
+                first, second = run_fixture("a"), run_fixture("b")
+                first["custom_prompt_identity"] = invalid
+                self.assertEqual(compare_runs(first, second)["prompts"], [])
+                second["custom_prompt_identity"] = invalid
+                self.assertEqual(compare_runs(first, second)["prompts"], [])
+
+    def test_legacy_custom_runs_still_require_the_exact_source_fingerprint(self):
+        first, second = run_fixture("a"), run_fixture("b")
+        first["custom_prompt_identity"] = custom_prompt_identity(["one"])
+        for left, right in ((first, second), (second, first)):
+            self.assertFalse(compare_runs(left, right)["delta_blockers"])
+            changed = {**left, "prompt_sha256": "different"}
+            self.assertEqual(compare_runs(changed, right)["prompts"], [])
+        second["custom_prompt_identity"] = custom_prompt_identity(["two"])
+        self.assertEqual(compare_runs(first, second)["prompts"], [])
+        second["custom_prompt_identity"] = first["custom_prompt_identity"]
+        second["prompt_count"] = 2
+        self.assertEqual(compare_runs(first, second)["prompts"], [])
 
     def test_metric_mismatch_withholds_only_affected_deltas(self):
         first, second = run_fixture("a"), run_fixture("b")
