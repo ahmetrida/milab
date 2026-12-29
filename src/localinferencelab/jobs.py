@@ -1,5 +1,6 @@
 """A shared background runner with a persistent SQLite identity and run lease."""
 
+import sqlite3
 from threading import Event, Lock, Thread
 
 from .core import run
@@ -44,11 +45,14 @@ class Jobs:
             run(**settings, history=self.history, cancel=stop, reserved_run_id=key)
         except Exception as exc:
             # Core normally finalises the lease. This path handles preflight and storage errors.
-            message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else (
-                "The run stopped unexpectedly. Check local history before retrying."
-            )
+            status, message = "failed", "The run stopped unexpectedly. Check local history before retrying."
+            if isinstance(exc, (sqlite3.Error, OSError)):
+                status = "interrupted"
+                message = "Meridian could not save the final state. Check free space and access, then reopen history."
+            elif isinstance(exc, (ValueError, RuntimeError)):
+                message = str(exc)
             try:
-                self.history.finish(key, "failed", message)
+                self.history.finish(key, status, message)
             except Exception:
                 # If storage is unavailable, reopening history recovers an expired lease.
                 pass

@@ -19,6 +19,21 @@ from .workloads import request_counts
 SCHEMA_VERSION = 1
 HEARTBEAT_SECONDS = 2
 STALE_SECONDS = 45
+QUIET_SECONDS = 8
+
+
+class HistoryUnavailable(RuntimeError):
+    """A running operation can no longer confirm ownership of its records."""
+
+
+def expire_downloads(db: sqlite3.Connection) -> None:
+    """Retire a stale transfer before a new operation takes the shared profile."""
+    db.execute(
+        """UPDATE downloads SET state = 'interrupted', stage = 'Status unavailable', error = ?
+           WHERE state = 'running' AND heartbeat < ?""",
+        ("Meridian lost track of this transfer. Ollama may still be downloading or have saved some layers. "
+         "Refresh installed models before retrying.", time.time() - STALE_SECONDS),
+    )
 
 
 def default_history_path() -> Path:
@@ -71,7 +86,8 @@ class History:
     def _recover(db) -> None:
         db.execute(
             "UPDATE runs SET status = 'interrupted', error = ? WHERE status = 'running' AND heartbeat < ?",
-            ("The workspace or runner stopped reporting progress. Saved trials remain available.", time.time() - STALE_SECONDS),
+            ("The workspace or runner stopped reporting progress. Saved trials remain available. "
+             "Check Ollama before starting a new run. Nothing will restart automatically.", time.time() - STALE_SECONDS),
         )
 
     @property
@@ -101,11 +117,13 @@ class History:
             raise RuntimeError("Another experiment is active in this history database")
         if self.download_path.exists() or self.download_path.is_symlink():
             ensure_database(self.download_path)
-            with closing(sqlite3.connect(self.download_path, timeout=5)) as transfers:
-                active = transfers.execute(
-                    "SELECT 1 FROM downloads WHERE state='running' AND heartbeat >= ?",
-                    (time.time() - STALE_SECONDS,),
-                ).fetchone()
+            with closing(sqlite3.connect(self.download_path, timeout=5)) as transfers, transfers:
+                # The history writer excludes competing starts. Retire a stale download
+                # in its own transaction so that a late callback cannot revive it.
+                transfers.execute("PRAGMA trusted_schema = OFF")
+                transfers.execute("BEGIN IMMEDIATE")
+                expire_downloads(transfers)
+                active = transfers.execute("SELECT 1 FROM downloads WHERE state='running'").fetchone()
                 if active:
                     raise RuntimeError("Wait for the model download to finish before continuing.")
 
@@ -120,43 +138,48 @@ class History:
 
     def update(self, run_id: str, report: dict) -> None:
         with self._connect(write=True) as db:
+            self._recover(db)
             updated = db.execute(
                 "UPDATE runs SET report = ? WHERE id = ? AND status = 'running'",
                 (json.dumps(report, allow_nan=False), run_id),
             )
-            if updated.rowcount != 1:
-                raise RuntimeError("Experiment no longer owns its history lease")
+        if updated.rowcount != 1:
+            raise RuntimeError("Experiment no longer owns its history lease")
 
     def add_trial(self, run_id: str, sequence: int, sample: dict) -> None:
         # Explicit export permission never grants history retention.
         public = {field: value for field, value in sample.items() if field != "response"}
         with self._connect(write=True) as db:
+            self._recover(db)
             result = db.execute(
                 """INSERT INTO trials(run_id, sequence, sample)
                    SELECT id, ?, ? FROM runs WHERE id = ? AND status = 'running'""",
                 (sequence, json.dumps(public, allow_nan=False), run_id),
             )
-            if result.rowcount != 1:
-                raise RuntimeError("Experiment no longer owns its history lease")
+        if result.rowcount != 1:
+            raise RuntimeError("Experiment no longer owns its history lease")
 
-    def finish(self, run_id: str, status: str, error: str | None) -> tuple[str, str | None]:
+    def finish(self, run_id: str, status: str, error: str | None, *,
+               report: dict | None = None) -> tuple[str, str | None]:
+        """Publish the final metadata and outcome together or keep the last committed snapshot."""
         if status not in ("complete", "failed", "cancelled", "interrupted"):
             raise ValueError("Invalid final experiment status")
         with self._connect(write=True) as db:
+            self._recover(db)
             row = db.execute("SELECT status, cancel_requested, error FROM runs WHERE id = ?", (run_id,)).fetchone()
-            if row is None:
-                raise RuntimeError("Experiment no longer owns its history lease")
-            if row[0] != "running":
-                if row[0] == status or (status == "complete" and row[0] == "cancelled" and row[1]):
-                    return row[0], row[2]
-                raise RuntimeError("Experiment no longer owns its history lease")
-            if status == "complete" and row[1]:
-                status, error = "cancelled", "Experiment cancelled."
-            db.execute(
-                "UPDATE runs SET status = ?, error = ?, heartbeat = ? WHERE id = ?",
-                (status, error, time.time(), run_id),
-            )
-        return status, error
+            if row and row[0] == "running":
+                if status == "complete" and row[1]:
+                    status, error = "cancelled", "Experiment cancelled."
+                db.execute(
+                    """UPDATE runs SET status = ?, error = ?, heartbeat = ?, report = COALESCE(?, report)
+                       WHERE id = ?""",
+                    (status, error, time.time(), json.dumps(report, allow_nan=False) if report is not None else None,
+                     run_id),
+                )
+                return status, error
+            if row and (row[0] == status or (status == "complete" and row[0] == "cancelled" and row[1])):
+                return row[0], row[2]
+        raise RuntimeError("Experiment no longer owns its history lease")
 
     @contextmanager
     def monitor(self, run_id: str, cancel: Event):
@@ -167,13 +190,14 @@ class History:
             while not stopped.wait(HEARTBEAT_SECONDS):
                 try:
                     with self._connect(write=True) as db:
+                        self._recover(db)
                         changed = db.execute(
                             "UPDATE runs SET heartbeat = ? WHERE id = ? AND status = 'running'",
                             (time.time(), run_id),
                         )
-                        if changed.rowcount != 1:
-                            raise RuntimeError("Experiment no longer owns its history lease")
                         requested = db.execute("SELECT cancel_requested FROM runs WHERE id = ?", (run_id,)).fetchone()
+                    if changed.rowcount != 1:
+                        raise RuntimeError("Experiment no longer owns its history lease")
                     if requested[0]:
                         cancel.set()
                 except (sqlite3.Error, RuntimeError) as exc:
@@ -189,7 +213,7 @@ class History:
             stopped.set()
             worker.join()
             if failures:
-                raise RuntimeError("Unable to maintain experiment history") from failures[0]
+                raise HistoryUnavailable("Unable to maintain experiment history") from failures[0]
 
     def cancel(self, run_id: str) -> None:
         with self._connect(write=True) as db:
@@ -206,23 +230,31 @@ class History:
             row = db.execute("SELECT id FROM runs WHERE status = 'running'").fetchone()
         return row[0] if row else None
 
+    def latest_stopped_run(self) -> str | None:
+        """Only offer recovery if the newest reservation ended before completion."""
+        with self._connect(write=True) as db:
+            self._recover(db)
+            row = db.execute("SELECT id, status FROM runs ORDER BY rowid DESC LIMIT 1").fetchone()
+        return row[0] if row and row[1] in ("cancelled", "interrupted") else None
+
     def job_state(self, run_id: str) -> dict | None:
         with self._connect(write=True) as db:
             self._recover(db)
             row = db.execute(
-                """SELECT status, error, cancel_requested, report,
+                """SELECT status, error, cancel_requested, report, heartbeat,
                           (SELECT COUNT(*) FROM trials WHERE run_id = runs.id)
                    FROM runs WHERE id = ?""", (run_id,),
             ).fetchone()
         if row is None:
             return None
-        status, error, cancel_requested, data, count = row
+        status, error, cancel_requested, data, heartbeat, count = row
         report = json.loads(data)
         counts = request_counts(report["prompt_count"], report["repeats"],
                                 report.get("load_policy") == "unloaded_then_warmup")
         return {
             "id": run_id, "run_id": run_id, "status": status, "finished": status != "running",
             "error": error, "cancel_requested": bool(cancel_requested),
+            "awaiting_update": status == "running" and time.time() - heartbeat >= QUIET_SECONDS,
             "model": report.get("model"), "preset": report.get("preset"),
             "total": counts["total"], "planned": counts["measured"], "saved": count,
         }
