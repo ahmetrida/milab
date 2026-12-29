@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { ArrowLeftRight, ArrowUp, LoaderCircle, X } from '@lucide/svelte'
-  import { ui, when, detail, lesson } from './store.svelte'
+  import { ArrowLeftRight, ArrowUp, LoaderCircle, Bookmark, X } from '@lucide/svelte'
+  import { ui, when, detail, lesson, openDialog } from './store.svelte'
+  import { clearComparison } from './history'
+  import SavedComparisons from './SavedComparisons.svelte'
   import { metricName, measurement, words } from './format'
   import { call, message } from './bridge'
   let busy = $state(false),
@@ -9,13 +11,13 @@
   let comparison = $derived(ui.comparison)
   function remove(i: number) {
     ui.selected.splice(i, 1)
-    ui.comparison = null
+    clearComparison()
     error = ''
   }
   function first(i: number) {
     const next = ui.selected.splice(i, 1)
     ui.selected.unshift(...next)
-    ui.comparison = null
+    clearComparison()
     error = ''
   }
   async function compare() {
@@ -36,7 +38,7 @@
 <section class="card stack compare">
   <div class="split">
     <div class="group tight">
-      <h2>Compare runs</h2>
+      <h2 id="comparison-title" tabindex="-1">{ui.group?.title || 'Compare runs'}</h2>
       <p class="copy">
         Choose two to five saved runs. The first is your reference. You can repeat a model with different
         settings.
@@ -46,7 +48,7 @@
         class="link"
         onclick={() => {
           ui.selected = []
-          ui.comparison = null
+          clearComparison()
           error = ''
         }}
       >
@@ -72,8 +74,10 @@
             </button>
           </div>
         </div>
-        <button class="link left" onclick={() => detail(row.run_id)}>{row.model}</button>
-        <small>{row.label}</small><small>{when(row.created_at)} · {row.run_id.slice(0, 8)}</small>
+        <button class="link left" onclick={() => detail(row.run_id)}>{row.title || row.model}</button>
+        <small>{row.title ? row.model + ' · ' : ''}{row.label}</small><small>
+          {when(row.created_at)} · {row.run_id.slice(0, 8)}
+        </small>
       </div>
     {/each}
     {#if ui.selected.length < 2}
@@ -97,10 +101,28 @@
 </section>
 {#if comparison}
   <section class="card stack">
-    <h2>What the runs show</h2>
+    <div class="split">
+      <h2>What the runs show</h2>
+      {#if ui.group}
+        <span class="pill good"><Bookmark size={15} />Saved</span>
+      {:else}
+        <button
+          class="secondary"
+          disabled={!!ui.jobs || ui.working}
+          onclick={() => openDialog('saveComparison')}
+        >
+          <Bookmark size={17} />Save comparison
+        </button>
+      {/if}
+    </div>
     {#each comparison.runs as run, i}
       <div class="group tight">
-        <h3>{i === 0 ? 'Reference' : 'Run ' + (i + 1)} · {run.model}</h3>
+        <h3>{i === 0 ? 'Reference' : 'Run ' + (i + 1)} · {run.title || run.model}</h3>
+        <div class="wrap">
+          <span class={['pill', { good: run.status === 'complete', warn: run.status !== 'complete' }]}>
+            {words(run.status)}
+          </span><small>{run.title ? run.model + ' · ' : ''}{run.label}</small>
+        </div>
         <p>{run.findings.completion} {run.findings.score}</p>
         <p class="small">{run.findings.limits}</p>
       </div>
@@ -117,7 +139,7 @@
   </section>
   {#each comparison.pairs as pair, i}
     <section class="card stack">
-      <h2>Run {i + 2} · {comparison.runs[i + 1].model}</h2>
+      <h2>Run {i + 2} · {comparison.runs[i + 1].title || comparison.runs[i + 1].model}</h2>
       {#if pair.delta_blockers.length}
         <div class="pad group tight">
           <strong>Differences withheld</strong>
@@ -178,8 +200,14 @@
     </section>
   {/each}
 {/if}
+<SavedComparisons />
 
 <style>
+  h2,
+  h3,
+  small {
+    overflow-wrap: anywhere;
+  }
   .compare {
     background: radial-gradient(ellipse at 98% -26%, var(--tint), transparent 60%), var(--paper);
   }

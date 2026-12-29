@@ -48,7 +48,7 @@ export const documents: Record<string, { title: string; sections: string[][]; no
     sections: [
       [
         'What stays here',
-        'The desktop webview stores preferences, agreement version and lesson progress locally. Local benchmark history uses the existing LocalInferenceLab SQLite database. Stored fields include timestamps, model names, identifiers, device details, settings, prompt fingerprints, counters and trial outcomes. Transfer status is saved separately.'
+        'The desktop webview stores preferences, agreement version and lesson progress locally. Local benchmark history uses the existing LocalInferenceLab SQLite database. Stored fields include timestamps, model names, identifiers, device details, settings, prompt fingerprints, counters and trial outcomes. Transfer status is stored separately. Run titles and saved comparison names, ordered references and method versions are stored beside history when you first use them.'
       ],
       [
         'Prompts and answers',
@@ -60,7 +60,7 @@ export const documents: Record<string, { title: string; sections: string[][]; no
       ],
       [
         'Your controls',
-        'Stop disconnects Meridian and leaves the separate Ollama service in place. Resetting preferences leaves history and model files untouched. Local files rely on the protections of your account and device.'
+        'Stop disconnects Meridian and leaves the separate Ollama service in place. Resetting preferences leaves history, saved comparisons and model files untouched. Deleting a comparison preserves its runs. Deleting a run also removes linked comparisons after a separate review. Previously exported files and independent backups remain outside Meridian. Local files rely on the protections of your account and device.'
       ]
     ]
   },

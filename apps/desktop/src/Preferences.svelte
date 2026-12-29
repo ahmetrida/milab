@@ -2,6 +2,7 @@
   import { Monitor, Sun, Moon, ChevronRight, ArrowUpRight } from '@lucide/svelte'
   import { ui, prefs, setTheme, openDialog, readDoc, toast, primaryOS } from './store.svelte'
   import { documents } from './documents'
+  import { call, message } from './bridge'
   import { power, refresh, external } from './runtime'
   import { valid } from './preferences'
   import Parameters from './Parameters.svelte'
@@ -20,6 +21,30 @@
     ['dark', 'Dark', Moon]
   ] as const
   let draft = $state({ ...prefs.config })
+  let counts = $state<{ runs: number; comparisons: number }>()
+  let issue = $state('')
+  const activeJob = $derived(ui.jobs?.id)
+  $effect(() => {
+    if (ui.setting !== 'Privacy and data') return
+    const active = activeJob
+    let current = true
+    counts = undefined
+    issue = ''
+    const order = 'newest'
+    void Promise.all([
+      call('history', { query: '', offset: 0 }),
+      call('comparisons', { query: '', offset: 0, order })
+    ])
+      .then(([runs, comparisons]) => {
+        if (current) counts = { runs: runs.total, comparisons: comparisons.total }
+      })
+      .catch((e) => {
+        if (current) issue = message(e)
+      })
+    return () => {
+      current = false
+    }
+  })
   let selected = $derived(
     ui.inventory.find((m) => m.tag === prefs.defaultModel && m.digest === prefs.defaultDigest)
   )
@@ -137,6 +162,18 @@
           thinking text from this database.
         </p>
         <div class="pad group">
+          {#if counts}<div class="wrap">
+              <strong>Benchmark records · {counts.runs}</strong><strong>
+                Saved comparisons · {counts.comparisons}
+              </strong>
+            </div>
+          {:else if issue}<p role="status" class="callout warn">{issue}</p>{:else}<span role="status">
+              Reading local history…
+            </span>{/if}
+          <p>
+            Run names and saved comparisons stay in this profile. Deleting a comparison keeps its source
+            runs. Resetting preferences leaves all history in place.
+          </p>
           <strong>Local storage</strong><code>
             {primaryOS() === 'Windows'
               ? '%LOCALAPPDATA%\\LocalInferenceLab'

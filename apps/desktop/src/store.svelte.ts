@@ -3,7 +3,12 @@ import type {
   Activity,
   Comparison,
   Device,
+  Deletion,
+  Edit,
   Entry,
+  Order,
+  RunStatus,
+  SavedComparison,
   Format,
   HistoryPage,
   Model,
@@ -82,7 +87,9 @@ export type Modal =
   | 'search'
   | 'document'
   | 'review'
-  | 'forget'
+  | 'rename'
+  | 'saveComparison'
+  | 'delete'
   | 'stop'
   | 'reset'
   | ''
@@ -132,6 +139,15 @@ export const ui = $state({
   history: null as HistoryPage | null,
   resultQuery: '',
   resultOffset: 0,
+  resultOrder: 'newest' as Order,
+  resultStatus: 'all' as RunStatus,
+  historyRevision: 0,
+  savedQuery: '',
+  savedOffset: 0,
+  savedOrder: 'newest' as Order,
+  group: null as SavedComparison | null,
+  edit: null as Edit | null,
+  deletion: null as Deletion | null,
   activeId: '',
   result: null as Result | null,
   selected: [] as Entry[],
@@ -200,7 +216,8 @@ export const when = (date: string) =>
   Number.isFinite(Date.parse(date))
     ? new Date(date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
     : 'Time unavailable'
-export const runLabel = (entry: Entry) => entry.model + ' · ' + entry.label
+export const runLabel = (entry: Entry) =>
+  [entry.title, entry.model, entry.label].filter(Boolean).join(' · ')
 export const byTag = (tag: string) => ui.models.find((m) => m.tag === tag)
 let clearTimer: ReturnType<typeof setTimeout>
 export function toast(text: string) {

@@ -30,6 +30,8 @@
   import { external, refresh, discard, start, download, cancel } from './runtime'
   import Finder from './Finder.svelte'
   import Setup from './Setup.svelte'
+  import HistoryDialogs from './HistoryDialogs.svelte'
+  import { dismissEdit } from './history'
   import Icon from './Icon.svelte'
 
   let box: HTMLDialogElement
@@ -45,7 +47,10 @@
     stop: 'Stop Meridian?',
     search: 'Search Meridian',
     review: 'Review benchmark',
-    reset: 'Reset preferences?'
+    reset: 'Reset preferences?',
+    rename: 'Rename',
+    saveComparison: 'Save comparison',
+    delete: 'Delete from history?'
   }
   let doc = $derived(documents[ui.parameter])
   let model = $derived(byTag(ui.parameter))
@@ -118,13 +123,18 @@
         if (!box.open || ui.modal !== key) return
         box.scrollTo({ top: 0 })
         box.querySelector<HTMLElement>('[data-initial],#modalHeading')?.focus({ preventScroll: true })
-        if (key === 'search') box.querySelector<HTMLInputElement>('input')?.focus()
+        if (key === 'search' || key === 'rename' || key === 'saveComparison') {
+          const field = box.querySelector<HTMLInputElement>('input')
+          field?.focus()
+          if (key === 'rename') field?.select()
+        }
       })
     )
   })
   function dismiss() {
     if (busy) return
     if (ui.modal === 'review') discard()
+    else if (['rename', 'saveComparison', 'delete'].includes(ui.modal)) dismissEdit()
     else closeDialog()
   }
 </script>
@@ -336,6 +346,8 @@
               {ui.modal === 'stop' ? 'Stop and disconnect' : 'Stop operation'}
             </button>
           </div>
+        {:else if ['saveComparison', 'rename', 'delete'].includes(ui.modal)}
+          <HistoryDialogs />
         {:else if ui.modal === 'reset'}
           <p>
             This resets appearance, lesson progress, agreements, model preference and future test defaults.

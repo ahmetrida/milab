@@ -3,6 +3,7 @@
   import { ui, go, byTag, when, detail, object } from './store.svelte'
   import { call, message } from './bridge'
   import type { Entry } from './contracts'
+  import { clearComparison, startCompare } from './history'
   import Results from './Results.svelte'
   import Compare from './Compare.svelte'
   import Origami from './Origami.svelte'
@@ -22,8 +23,8 @@
       .filter((row) => row.status !== 'running')
       .slice(0, 6)
       .map((r) => ({
-        label: r.model,
-        detail: r.label + ' · ' + when(r.created_at),
+        label: r.title || r.model,
+        detail: (r.title ? r.model + ' · ' : '') + r.label + ' · ' + when(r.created_at),
         icon: 'FileText',
         pick: () => (comparing ? select(r) : detail(r.run_id))
       }))
@@ -38,13 +39,9 @@
     else searchTimer = setTimeout(apply, 220)
   }
   function select(r: Entry) {
-    if (!ui.selected.some((x) => x.run_id === r.run_id) && ui.selected.length < 5) ui.selected.push(r)
-    ui.comparison = null
-  }
-  function startCompare(r: Entry) {
-    ui.selected = [r]
-    ui.comparison = null
-    go('compare')
+    if (ui.selected.some((x) => x.run_id === r.run_id) || ui.selected.length >= 5) return
+    ui.selected.push(r)
+    clearComparison()
   }
   function show(r: Entry) {
     if (r.status === 'running') go('work', true)
@@ -55,8 +52,10 @@
     const route = ui.route,
       query = ui.resultQuery,
       offset = ui.resultOffset,
+      order = ui.resultOrder,
+      status = ui.resultStatus,
       id = ui.activeId
-    const refresh = revision,
+    const refresh = revision + ui.historyRevision,
       active = activeJob
     let current = true
     error = ''
@@ -75,7 +74,7 @@
         })
     } else {
       waiting = true
-      call('history', { query, offset })
+      call('history', { query, offset, order, status })
         .then((value) => {
           if (!current) return
           ui.history = value
@@ -116,11 +115,27 @@
         <Finder
           bind:value={term}
           choices={term.trim() === ui.resultQuery ? localHits : []}
-          title="Search models, tests and run IDs"
+          title="Search names, models, tests and run IDs"
           change={() => search()}
           submit={() => search(true)}
         />
       </div>
+      <select
+        aria-label="Filter run status"
+        bind:value={ui.resultStatus}
+        onchange={() => (ui.resultOffset = 0)}
+      >
+        <option value="all">All statuses</option>
+        <option value="complete">Completed</option>
+        <option value="running">Running</option>
+        <option value="cancelled">Cancelled</option>
+        <option value="failed">Failed</option>
+        <option value="interrupted">Interrupted</option>
+      </select>
+      <select aria-label="Sort runs" bind:value={ui.resultOrder} onchange={() => (ui.resultOffset = 0)}>
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
+      </select>
       <button
         class="icon"
         title="Refresh history"
@@ -134,6 +149,19 @@
           <Plus size={17} />New benchmark
         </button>{/if}
     </div>
+    {#if page?.notice}<p class="callout warn" role="status">{page.notice}</p>{/if}
+    {#if ui.resultQuery || ui.resultStatus !== 'all'}
+      <button
+        class="link clear"
+        onclick={() => {
+          term = ''
+          ui.resultStatus = 'all'
+          search(true)
+        }}
+      >
+        Clear filters
+      </button>
+    {/if}
     {#if page?.total}
       <div class="split">
         <h2>{comparing ? 'Choose saved runs' : 'Saved runs'}</h2>
@@ -154,8 +182,8 @@
             >
               <Origami art={byTag(row.model)?.art ?? 0} size={56} />
               <span class="group tight fill">
-                <strong>{row.model}</strong><span class="small">
-                  {row.label} · {when(row.created_at)}
+                <strong>{row.title || row.model}</strong><span class="small">
+                  {row.title ? row.model + ' · ' : ''}{row.label} · {when(row.created_at)}
                 </span><code class="small">{row.run_id.slice(0, 8)}</code>
               </span>
               <span class={['pill', { good: row.status === 'complete', warn: row.status !== 'complete' }]}>
@@ -191,27 +219,18 @@
       <section class="card empty">
         <img src={object(comparing ? 8 : 10)} width="96" alt="" />
         <h2>
-          {ui.resultQuery
+          {ui.resultQuery || ui.resultStatus !== 'all'
             ? 'No matching runs'
             : comparing
               ? 'Run two benchmarks to compare'
               : 'No benchmarks yet'}
         </h2>
         <p>
-          {ui.resultQuery
-            ? 'Try a different model, test or ID.'
+          {ui.resultQuery || ui.resultStatus !== 'all'
+            ? 'Try a different name, model, status, test or ID.'
             : 'Test an installed model to see timing and answer coverage here.'}
         </p>
-        {#if ui.resultQuery}<button
-            class="secondary"
-            onclick={() => {
-              term = ''
-              search(true)
-            }}
-          >
-            Clear search
-          </button>
-        {:else}<button class="primary" onclick={() => go('lab')}>
+        {#if !ui.resultQuery && ui.resultStatus === 'all'}<button class="primary" onclick={() => go('lab')}>
             Open Benchmark Lab <ArrowRight size={17} />
           </button>{/if}
       </section>
@@ -220,6 +239,17 @@
 {/if}
 
 <style>
+  .tools select {
+    width: auto;
+    max-width: 100%;
+  }
+  .clear {
+    justify-self: start;
+    align-self: start;
+  }
+  .record .small {
+    overflow-wrap: anywhere;
+  }
   .tools .fill {
     min-width: min(220px, 100%);
   }
