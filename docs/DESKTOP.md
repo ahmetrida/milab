@@ -62,14 +62,28 @@ npx playwright install chromium
 npm run test:ui
 ```
 
-These tests use a fresh local profile and the packaged engine. Only the native command transport and file picker are replaced. Set `$env:MERIDIAN_TEST_MODEL = "smollm2:135m"` in PowerShell before running them to exercise real inference if that model is installed. Omit the variable to skip live inference. The Linux desktop CI job also runs the compiled Tauri window with WebKitGTK under a private virtual display. It checks the worker, empty SQLite history, setup controls, navigation and second launch. Windows and macOS compile the host and run native tests. Physical hardware, installers and assistive technology still need separate checks.
+These tests use a fresh local profile and the packaged engine. Only the native command transport and file picker are replaced. Set `$env:MERIDIAN_TEST_MODEL = "smollm2:135m"` in PowerShell before running them to exercise real inference if that model is installed. Omit the variable to skip live inference. The Linux desktop CI job also runs the compiled Tauri window with WebKitGTK under a private virtual display. It checks the worker, empty SQLite history, setup controls, navigation, second launch and offline report previews in a disposable profile. Windows and macOS compile the host and run native tests. Physical hardware, installers and assistive technology still need separate checks.
+
+## Preview and save a report
+
+1. Open a finished run in **Benchmark Results** and choose **Export**. For comparisons, choose two to five runs and click **Compare selected**, or reopen a saved comparison. Then choose **Export comparison**. Both routes work with Ollama stopped.
+2. Select **HTML**, **JSON** or **CSV**. Review the document or its complete text. Use **View source** to inspect the HTML markup. The local name stays in history. Reports may still reveal settings, timings and test outcomes.
+3. Choose **Save** for the selected format. Pick a new local filename in a trusted folder. Cancelling leaves the preview open. If the evidence has changed, choose **Refresh preview** and review it again. The desktop never overwrites an existing file.
+4. To print or save a PDF, open the saved HTML in a browser. Expand the sections you want to include and turn off browser headers and footers to keep file paths out of the printout. This uses the browser's print service. There is no native PDF writer.
+
+The first run is the reference. Each later run is compared only with that reference. The report includes all measured metrics, regardless of which one is selected on screen. Negative time differences indicate a shorter wait for the candidate. A missing difference is explained in the report. It does not imply a tie.
+
+Comparison JSON uses `meridian-comparison-v1` with ordered runs, per-reference pairs, method and redaction versions. It uses zero-based prompt indices. HTML and comparison CSV display one-based prompt numbers. CSV includes units and one row per prompt and metric, or a summary row when a pair has no aligned measurements. Single-run CSV keeps the original zero-based index and has one row per trial. None of these reports is a restorable history backup.
+
+Choosing export during a linked deletion cancels the pending confirmation. A subsequent deletion requires a new review. Earlier comparison methods and missing sources remain unavailable for export.
 
 ## Session contract
 
 The native host owns the process. The worker accepts one UTF-8 object per line over its inherited standard input and emits one reply per request on standard output. No HTTP server is started. The version is `1`. Input frames including the newline have a 2 MiB limit. Output frames have a 16 MiB limit. IDs are strictly increasing positive integers within the exact JavaScript range. Invalid envelopes, duplicate keys, version mismatches, replay and framing errors end the session. A failed business operation returns an error without ending the session.
 
 - Each request includes `v`, `id`, `op` and an exact `args` object. Replies contain `v`, `id` and exactly one populated field between `result` and `error`.
-- `hello`, `history`, `detail`, `compare` and `export` work disconnected. `connect` requires both acknowledgements. `refresh` rereads hardware and, when connected, local metadata. `disconnect` leaves the external runtime running.
+- `hello`, `history`, `detail`, `compare`, `export` and `export_comparison` work disconnected. `connect` requires both acknowledgements. `refresh` rereads hardware and, when connected, local metadata. `disconnect` leaves the external runtime running.
+- Only the native `preview_report` and `save_report` commands can construct worker exports. They take a run ID or an ordered comparison selection with its method, plus a format. Saving supplies the preview digest as well. Rust recomputes SHA-256 over the worker's freshly generated UTF-8 bytes before opening the native picker. A mismatch stops the save. The renderer cannot supply file contents or a destination path.
 - `comparisons` and `open_comparison` read ordered selections offline. `save_comparison` and `rename` require valid, current sources or revisions. `review_delete` identifies the record and all affected comparisons. A confirmation expires after five minutes, is single-use, and is rejected if the reviewed links or names changed. `discard_delete` cancels it.
 - `estimate` counts requested trials without contacting a runtime. `review` validates a complete plan. `start` consumes its single-use review ID within five minutes. `discard` releases an unused plan. Custom prompts remain in process memory. The engine verifies the selected digest again before generation. The fixed provider accepts only the approved loopback routes. Requests are still subject to changes made outside Meridian, including changes to Ollama while a job is running.
 - `activity` reads committed progress. It distinguishes all saved trials from measured completions, normal answers, thinking-only output and truncation. Some counts overlap. `cancel` affects only the owned operation with that ID. `download` requires the exact allowed tag, manifest and explicit confirmation. It contacts the registry before requesting a pull. Ollama may retain layers or continue briefly after cancellation.
@@ -100,6 +114,8 @@ Use a disposable profile. Keep the first attempt unaided. Record the OS, app rev
 | Compare the two saved runs, then export a redacted report. Cancel the file picker once. | The changed limit blocks unsupported differences. No file is written on cancel. An existing report stays intact. |
 | Name the comparison, close and reopen Meridian, then select it. Rename one run and search for the new name. | The original order and reference survive. The title appears in history but stays out of redacted exports. |
 | In the disposable profile, review deletion of a linked run and cancel. Delete just the comparison. | The review lists affected comparisons. Cancel preserves both. Removing only the comparison leaves the individual records. |
+| Export the comparison, switch formats and cancel the picker. Save and reopen all three formats offline. | The document matches its preview. Check reference order, units, withheld differences and redaction. Returning restores the selected measurement. |
+| In the disposable profile, start reviewing deletion of a linked run and export a linked comparison. | Back returns to the run. Nothing was deleted. A new review starts with linked deletion unchecked. |
 | Start a longer run, navigate away, return to progress and cancel. Stop and reconnect from the same screen. | Committed trials remain in history. The external runtime stays available. A new run requires a fresh review. |
 | Repeat using the keyboard, reduced motion, a narrow window and OS scaling. | Focus is visible, controls are reachable, and no content depends on animation. |
 

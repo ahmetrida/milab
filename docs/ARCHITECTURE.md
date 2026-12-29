@@ -12,7 +12,7 @@ The CLI validates a preset or custom workload and checks resource limits. The sh
 | `core` | Model provenance, experiment budgets, trial state and durable orchestration. |
 | `presets`, `evidence` and `metrics` | Immutable prompt sets, answer eligibility, summaries and backend throughput. |
 | `history` | Versioned SQLite records, active job lease, cancellation requests, recovery and deletion. |
-| `reports` | JSON, CSV, and standalone HTML publication. |
+| `reports`, `comparison_reports` | Project redacted evidence into JSON, CSV and standalone HTML. |
 | `comparison` | Per-prompt matched observations and descriptive deltas with explicit blockers. |
 
 ## Measurement and Compatibility
@@ -23,7 +23,7 @@ The `trial-evidence-v2` reader keeps execution, answer state and grade eligibili
 
 The median and range use successful measured trials. IQR appears with at least five successful measured samples. Warm-ups and failed trials remain visible. The runner stops on the first failed trial or cancellation. Timeout and cancellation can leave the daemon doing work briefly. Unloaded-model trials are optional and summarised separately. LILab asks Ollama to unload, verifies that the model is absent, then starts the timed request. The operating system file cache is uncontrolled. The optional after-trial snapshot reports context and allocation when Ollama provides them. It does not establish placement for every trial. A digest mismatch at the final check invalidates the aggregate. Matching start and end digests do not prove immutability between checks.
 
-JSON reports use schema version 1. Readers should treat missing optional fields as unavailable. CSV keeps the original columns in order and appends newer fields.
+Single-run JSON reports use schema version 1. [Desktop comparison exports](DESKTOP.md#preview-and-save-a-report) use a separate schema and the same paired measurements as the interactive comparison. Readers should treat missing optional fields as unavailable. CSV keeps the original columns in order and appends newer fields.
 
 ## Jobs and History
 
