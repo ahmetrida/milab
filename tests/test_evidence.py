@@ -54,6 +54,17 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(result["answers"]["no_answer"], 1)
         self.assertEqual(summarize(result), result)
 
+    def test_summary_does_not_repeat_zero_limit_warnings_or_claim_answers_when_none_finished(self):
+        full = summarize(experiment(["incorrect"] * 9))["findings"]
+        self.assertIn("0 of 9 eligible answers", full["score"])
+        self.assertIn("All planned answers were eligible", full["score"])
+        self.assertNotIn("0 correct across", full["score"])
+        self.assertNotIn("limit", full["limits"])
+        self.assertIn("visible answer", full["limits"])
+        empty = summarize(experiment([]))["findings"]
+        self.assertIn("No measured requests finished", empty["limits"])
+        self.assertIn("Inconclusive", empty["score"])
+
     def test_thinking_only_length_stops_overlap_and_have_no_score(self):
         result = summarize(experiment(["thinking_only"] * 9))
         stats = result["answers"]
