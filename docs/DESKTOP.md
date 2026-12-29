@@ -1,6 +1,20 @@
 # Meridian desktop development
 
-This branch adds a private worker to the existing Python engine. It retains the CLI, browser workspace, Windows launcher and version 1 SQLite history. Run this from a clean checkout on each target OS. The build tools below are developer dependencies.
+The desktop application combines a Svelte 5 interface, a Tauri 2 host and the same Python benchmark engine as the CLI and browser workspace. Its packaged worker communicates over private pipes. The Windows compatibility launcher opens the browser workspace and has a separate build.
+
+## Before you start
+
+Use a clean checkout and a test OS account when working with disposable data. A normal desktop launch uses the existing local profile. Keep older builds closed. Build on the target operating system with Python 3.12, Node.js 24 with npm, stable Rust and the [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/). Windows needs MSVC build tools, the Windows SDK and WebView2. macOS needs the Xcode command line tools. On Ubuntu 24.04, install the WebKitGTK 4.1, GTK 3 and librsvg development packages.
+
+Install build dependencies from the repository root. You can create a virtual environment on Windows without changing PowerShell's execution policy.
+
+```powershell
+py -3.12 -m venv .venv
+$env:Path = "$PWD\.venv\Scripts;$env:Path"
+python --version
+```
+
+Expect Python 3.12. On macOS or Linux, use `python3.12 -m venv .venv` followed by `source .venv/bin/activate`.
 
 ## Build the worker
 
@@ -23,14 +37,41 @@ python apps/desktop/worker/smoke.py --model smollm2:135m --bank
 
 The run checks Exact Check V1, three redacted exports, cancellation of a longer job, reopening the profile and a blocked comparison with a different workload. The optional `--bank` pass makes 240 short requests to exercise all 120 prompts, with a two-token ceiling. It checks execution and storage only. It cannot establish response quality, a realistic output budget or device suitability.
 
+## Build and run the desktop
+
+After packaging the worker, run these commands from the repository root. The same sequence works in PowerShell and a POSIX shell. Stop if a command fails.
+
+```sh
+cd apps/desktop
+npm ci --ignore-scripts --no-audit --no-fund
+npm run format:check
+npm run check
+npm test
+npm run build
+cd src-tauri
+cargo test --locked
+cargo run --locked
+```
+
+Expect one native window on Overview. A second launch should focus it. Closing the window stops the owned worker and leaves a separately installed Ollama running. If the worker integrity check fails, rebuild the worker and host together from trusted sources. If assets are missing, run `npm run build` in `apps/desktop` again before building the host. A Cargo debug executable depends on its adjacent resources. Copying it alone will break the app.
+
+Run renderer tests from `apps/desktop` after the build.
+
+```sh
+npx playwright install chromium
+npm run test:ui
+```
+
+These tests use a fresh local profile and the packaged engine. Only the native command transport and file picker are replaced. Set `$env:MERIDIAN_TEST_MODEL = "smollm2:135m"` in PowerShell before running them to exercise real inference if that model is installed. Omit the variable to skip live inference. The Linux desktop CI job also runs the compiled Tauri window with WebKitGTK under a private virtual display. It checks the worker, empty SQLite history, setup controls, navigation and second launch. Windows and macOS compile the host and run native tests. Physical hardware, installers and assistive technology still need separate checks.
+
 ## Session contract
 
 The native host owns the process. The worker accepts one UTF-8 object per line over its inherited standard input and emits one reply per request on standard output. No HTTP server is started. The version is `1`. Input frames including the newline have a 2 MiB limit. Output frames have a 16 MiB limit. IDs are strictly increasing positive integers within the exact JavaScript range. Invalid envelopes, duplicate keys, version mismatches, replay and framing errors end the session. A failed business operation returns an error without ending the session.
 
 - Each request includes `v`, `id`, `op` and an exact `args` object. Replies contain `v`, `id` and exactly one populated field between `result` and `error`.
 - `hello`, `history`, `detail`, `compare` and `export` work disconnected. `connect` requires both acknowledgements. `refresh` rereads hardware and, when connected, local metadata. `disconnect` leaves the external runtime running.
-- `review` validates a complete plan. `start` consumes its single-use review ID within five minutes. `discard` releases an unused plan. Custom prompts remain in process memory. The engine verifies the selected digest again before generation. The fixed provider accepts only the approved loopback routes. Requests are still subject to changes made outside Meridian, including changes to Ollama while a job is running.
-- `activity` reads committed progress. `cancel` affects only the owned operation with that ID. `download` requires the exact allowed tag, manifest and explicit confirmation. It contacts the registry before requesting a pull. Ollama may retain layers or continue briefly after cancellation.
+- `estimate` counts requested trials without contacting a runtime. `review` validates a complete plan. `start` consumes its single-use review ID within five minutes. `discard` releases an unused plan. Custom prompts remain in process memory. The engine verifies the selected digest again before generation. The fixed provider accepts only the approved loopback routes. Requests are still subject to changes made outside Meridian, including changes to Ollama while a job is running.
+- `activity` reads committed progress. It distinguishes all saved trials from measured completions, normal answers, thinking-only output and truncation. Some counts overlap. `cancel` affects only the owned operation with that ID. `download` requires the exact allowed tag, manifest and explicit confirmation. It contacts the registry before requesting a pull. Ollama may retain layers or continue briefly after cancellation.
 - End of input signals shutdown. Only owned operations are signalled. If a process dies mid-run, committed trials remain available and the existing 45-second lease expiry marks stale work interrupted.
 
 The input protocol accepts no filesystem paths, URLs, SQL or executable names. The renderer must never be given an unrestricted pipe, file or shell API. The worker does not itself authenticate its parent. Shipping requires verification of the complete app and the packaged worker on each operating system.
@@ -40,3 +81,19 @@ The input protocol accepts no filesystem paths, URLs, SQL or executable names. T
 History and downloads keep their existing paths and schema. Both job types acquire the history writer before checking for conflicts. The transfer row commits while that reservation is held. No copied history, migration or retention clock is started. Use only one version at a time. An older executable lacks the new coordination checks.
 
 For the full Python suite use a separate environment with `python -m pip install ".[web]"` and run `python -m unittest discover -s tests -v`. Repeat on Windows, macOS and Linux. Verify unknown hardware, missing Ollama, unsupported local variants, abrupt shutdown, working offline after setup and preserved data with a disposable copy of an existing profile. A packaged smoke check is separate from a graphical test, a physical hardware test and approval for distribution.
+
+## Check both user journeys
+
+Use a disposable profile. Keep the first attempt unaided. Record the OS, app revision, Ollama version, model variant, observed outcome and any point where help was needed. Avoid sharing prompts, tags for private models, personal paths or identifiable screenshots.
+
+| Action | Expected outcome |
+| --- | --- |
+| Open Overview with Ollama stopped. Try both agreements separately and read a linked document. | Connection requires both controls. Returning from a document preserves choices. Learning and saved results remain accessible. |
+| Start the local service, connect and choose a task. Inspect the suggested variant or use Model Library. | Source, fit and installation are distinct. Missing readings remain unavailable. A download requires separate confirmation. |
+| Choose an installed model and Exact Check. Review the default plan. | Three prompts, three measured repeats and three warm-ups give 12 trials. The cold-start option adds three more. |
+| Finish the run and inspect the summary. Repeat with an output limit of one. | Completion and eligibility remain separate. A length stop cannot earn a grade. Zero eligible answers are inconclusive. |
+| Compare the two saved runs, then export a redacted report. Cancel the file picker once. | The changed limit blocks unsupported differences. No file is written on cancel. An existing report stays intact. |
+| Start a longer run, navigate away, return to progress and cancel. Stop and reconnect from the same screen. | Committed trials remain in history. The external runtime stays available. A new run requires a fresh review. |
+| Repeat using the keyboard, reduced motion, a narrow window and OS scaling. | Focus is visible, controls are reachable, and no content depends on animation. |
+
+For a technical pass, use an externally installed text model, edit a decimal temperature, inspect the digest and settings, then compare repeated runs of the same variant. Record differences withheld by the method as well as differences shown. Do not interpret one machine's timings as a general model ranking.
