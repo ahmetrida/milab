@@ -1,8 +1,9 @@
 """Session operations owned by the private desktop process."""
 
 import io
-import re
+from dataclasses import dataclass
 from time import monotonic
+from uuid import uuid4
 
 from .catalogue import MODELS
 from .comparison import compare_runs
@@ -14,13 +15,8 @@ from .metrics import summarize
 from .planning import Review, review
 from .progress import Progress
 from .reports import FORMATS, shareable_report, write_report
-from .workloads import LEVELS, TASKS, bank, builtins, lookup, request_counts
-
-
-def identifier(value: object) -> str:
-    if not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{32}", value):
-        raise ValueError("Select an existing item from local history.")
-    return value
+from .saved import identifier, label, name, run_ids
+from .workloads import LEVELS, TASKS, bank, builtins, request_counts
 
 
 def fields(args: dict, *names: str) -> None:
@@ -28,22 +24,22 @@ def fields(args: dict, *names: str) -> None:
         raise ValueError("The request fields do not match this version of Meridian.")
 
 
-def label(preset: str | None) -> str:
-    source = lookup(preset)
-    if source:
-        return source.label
-    return "Saved workload" if preset else "Custom prompts"
-
-
 def local_view(report: dict) -> dict:
     """Start from the export allowlist. Only the local window gets these extra fields."""
     public = shareable_report(report)
     for key in ("export_privacy", "redaction_version"):
         public.pop(key, None)
-    for key in ("model", "model_digest", "created_at", "error", "hardware"):
+    for key in ("model", "model_digest", "created_at", "error", "hardware", "title", "revision"):
         public[key] = report.get(key)
     public["label"] = label(report.get("preset"))
     return public
+
+
+@dataclass(frozen=True)
+class Deletion:
+    token: str
+    expires: float
+    review: dict
 
 
 class Desktop:
@@ -54,11 +50,13 @@ class Desktop:
         self.transfers = Downloads(history.path)
         self.connected = False
         self.pending: Review | None = None
+        self.deletion: Deletion | None = None
         self.last_run: str | None = None
         self.last_download: str | None = None
 
     def close(self) -> None:
         self.pending = None
+        self.deletion = None
         self.jobs.close()
         self.transfers.close()
 
@@ -81,18 +79,17 @@ class Desktop:
         if self.jobs.current() or self.transfers.current():
             raise ValueError("Wait for the active benchmark or model transfer to finish.")
 
-    def report(self, key: str) -> dict:
-        record = self.history.get(identifier(key))
-        if record["status"] == "running":
+    def reports(self, ids: list[str]) -> list[dict]:
+        records = self.history.desktop_runs(ids)
+        if any(record["status"] == "running" for record in records):
             raise ValueError("This benchmark is still running. Open its progress to follow it.")
-        return summarize(record)
+        return [summarize(record) for record in records]
+
+    def report(self, key: str) -> dict:
+        return self.reports([identifier(key)])[0]
 
     def compare(self, ids: list[str]) -> dict:
-        if not isinstance(ids, list) or not 2 <= len(ids) <= 5:
-            raise ValueError("Select two to five runs to compare.")
-        if len({identifier(key) for key in ids}) != len(ids):
-            raise ValueError("Choose a different saved run in each slot.")
-        reports = [self.report(key) for key in ids]
+        reports = self.reports(run_ids(ids))
         summaries = []
         for report in reports:
             item = local_view(report)
@@ -120,11 +117,14 @@ class Desktop:
                 raise ValueError("Check the number of prompts and repeats.")
             return request_counts(prompts, repeats, args["cold_start"])
         if op == "history":
-            fields(args, "query", "offset")
-            page = self.history.page(args["query"], args["offset"])
-            for row in page["items"]:
-                row["label"] = label(row["preset"])
-            return page
+            if "order" in args or "status" in args:
+                fields(args, "query", "offset", "order", "status")
+            else:
+                fields(args, "query", "offset")
+            return self.history.page(**args)
+        if op in ("comparisons", "open_comparison", "save_comparison", "rename",
+                  "review_delete", "discard_delete", "delete"):
+            return self.saved_action(op, args)
         if op == "detail":
             fields(args, "id")
             return local_view(self.report(args["id"]))
@@ -210,3 +210,50 @@ class Desktop:
         self.pending = None
         self.last_download = self.transfers.start(model)
         return {"id": self.last_download}
+
+    def saved_action(self, op: str, args: dict) -> dict:
+        if op == "comparisons":
+            fields(args, "query", "offset", "order")
+            with self.history.saved() as records:
+                return records.comparisons(**args)
+        if op == "open_comparison":
+            fields(args, "id")
+            with self.history.saved() as records:
+                item = records.comparison(identifier(args["id"]))
+            if item["problem"]:
+                raise ValueError(item["problem"])
+            return {"saved": item, "comparison": self.compare(item["ids"])}
+        if op == "save_comparison":
+            fields(args, "title", "ids", "method")
+            ids, title = run_ids(args["ids"]), name(args["title"])
+            # Refuse damaged source trials just as we do for an unsaved comparison.
+            self.compare(ids)
+            with self.history.saved(create=True, edit=True) as records:
+                return records.save(ids, title, args["method"])
+        if op == "rename":
+            fields(args, "kind", "id", "title", "revision")
+            key, title = identifier(args["id"]), name(args["title"])
+            with self.history.saved(create=args["kind"] == "run", edit=True) as records:
+                return records.rename(args["kind"], key, title, args["revision"])
+        if op == "review_delete":
+            fields(args, "kind", "id")
+            self.deletion = None
+            with self.history.saved(edit=True) as records:
+                review = records.deletion(args["kind"], identifier(args["id"]))
+            self.deletion = Deletion(uuid4().hex, monotonic() + 300, review)
+            return {**review, "token": self.deletion.token}
+        if op == "discard_delete":
+            fields(args, "token")
+            if self.deletion and self.deletion.token == identifier(args["token"]):
+                self.deletion = None
+            return {}
+        if op == "delete":
+            fields(args, "token", "confirm", "include_linked")
+            pending, self.deletion = self.deletion, None
+            if (not pending or pending.token != identifier(args["token"])
+                    or monotonic() >= pending.expires or args["confirm"] is not True):
+                raise ValueError("Review this deletion again before confirming.")
+            with self.history.saved(edit=True) as records:
+                records.remove(pending.review, include_linked=args["include_linked"])
+            return {}
+        raise ValueError("Unsupported history action.")

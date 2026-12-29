@@ -1,17 +1,19 @@
 """Versioned local SQLite history and a shared lease for experiment jobs."""
 
+from __future__ import annotations
+
 from contextlib import closing, contextmanager
-from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
 import sqlite3
-import stat
 import sys
 from threading import Event, Thread
 import time
 from uuid import uuid4
 
+from .saved import INVALID, Saved
+from .storage import ensure_database, utc_now
 from .workloads import request_counts
 
 SCHEMA_VERSION = 1
@@ -30,18 +32,6 @@ def default_history_path() -> Path:
     return base / "LocalInferenceLab" / "history.sqlite3"
 
 
-def ensure_database(path: Path) -> None:
-    """Create a private regular file without following existing links."""
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    try:
-        descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    except FileExistsError:
-        if not stat.S_ISREG(path.lstat().st_mode):
-            raise ValueError("History database must be a regular file")
-    else:
-        os.close(descriptor)
-
-
 class History:
     def __init__(self, path: Path):
         self.path = path
@@ -49,6 +39,8 @@ class History:
         with self._connect(write=True) as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version == 0:
+                if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
+                    raise RuntimeError("Unrecognised history database. Choose a new file to preserve its contents.")
                 db.execute("""
                     CREATE TABLE runs (
                         id TEXT PRIMARY KEY, created_at TEXT NOT NULL, status TEXT NOT NULL,
@@ -71,6 +63,7 @@ class History:
     def _connect(self, *, write=False):
         with closing(sqlite3.connect(self.path, timeout=5)) as db, db:
             db.execute("PRAGMA foreign_keys = ON")
+            db.execute("PRAGMA trusted_schema = OFF")
             db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             yield db
 
@@ -100,23 +93,25 @@ class History:
         """
         with self._connect(write=True) as db:
             self._recover(db)
-            if db.execute("SELECT 1 FROM runs WHERE status = 'running'").fetchone():
-                raise RuntimeError("Another experiment is active in this history database")
+            self._require_idle(db)
             yield db
+
+    def _require_idle(self, db: sqlite3.Connection) -> None:
+        if db.execute("SELECT 1 FROM runs WHERE status = 'running'").fetchone():
+            raise RuntimeError("Another experiment is active in this history database")
+        if self.download_path.exists() or self.download_path.is_symlink():
+            ensure_database(self.download_path)
+            with closing(sqlite3.connect(self.download_path, timeout=5)) as transfers:
+                active = transfers.execute(
+                    "SELECT 1 FROM downloads WHERE state='running' AND heartbeat >= ?",
+                    (time.time() - STALE_SECONDS,),
+                ).fetchone()
+                if active:
+                    raise RuntimeError("Wait for the model download to finish before continuing.")
 
     def start(self, report: dict) -> str:
         run_id = uuid4().hex
         with self.reservation() as db:
-            if self.download_path.exists() or self.download_path.is_symlink():
-                ensure_database(self.download_path)
-                # A CLI-only profile does not need a new downloads database.
-                with closing(sqlite3.connect(self.download_path, timeout=5)) as transfers:
-                    active = transfers.execute(
-                        "SELECT 1 FROM downloads WHERE state='running' AND heartbeat >= ?",
-                        (time.time() - STALE_SECONDS,),
-                    ).fetchone()
-                    if active:
-                        raise RuntimeError("Wait for the model download to finish before benchmarking.")
             db.execute(
                 "INSERT INTO runs(id, created_at, status, heartbeat, report) VALUES (?, ?, 'running', ?, ?)",
                 (run_id, report["created_at"], time.time(), json.dumps(report, allow_nan=False)),
@@ -254,40 +249,49 @@ class History:
             for run_id, created_at, status, report in rows
         ]
 
-    def page(self, query: str, offset: int, limit: int = 30) -> dict:
-        """Page through local metadata without reading prompts or loading every trial."""
-        if (not isinstance(query, str) or len(query) > 128 or not query.isprintable()
-                or type(offset) is not int or not 0 <= offset < 2**31 or not 1 <= limit <= 100):
-            raise ValueError("Use a shorter history search or return to the first page.")
-        where = """WHERE ? = '' OR instr(replace(lower(
-                id || ' ' || created_at || ' ' || status || ' ' ||
-                coalesce(json_extract(report, '$.model'), '') || ' ' ||
-                coalesce(json_extract(report, '$.preset'), 'custom prompts')
-            ), ' ', '-'), ?) > 0"""
-        term = query.strip().lower().replace(" ", "-")
-        # Match both human-readable preset names and their stored identifiers.
+    @property
+    def saved_path(self) -> Path:
+        return self.path.with_name(self.path.name + ".saved.sqlite3")
+
+    @contextmanager
+    def saved(self, *, create=False, edit=False, allow_unnamed=False):
+        """Take the same history writer as jobs before inspecting any related file."""
         with self._connect(write=True) as db:
             self._recover(db)
-            count = db.execute("SELECT COUNT(*) FROM runs " + where, (term, term)).fetchone()[0]
-            rows = db.execute(
-                "SELECT id, created_at, status, report FROM runs " + where
-                + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?", (term, term, limit, offset),
-            ).fetchall()
-        result = []
-        for key, created, status, data in rows:
-            report = json.loads(data)
-            result.append({"run_id": key, "created_at": created, "status": status,
-                           "model": report.get("model"), "preset": report.get("preset"),
-                           "prompt_count": report.get("prompt_count"), "repeats": report.get("repeats")})
-        return {"items": result, "offset": offset, "limit": limit, "total": count}
+            if edit:
+                self._require_idle(db)
+            try:
+                records = Saved(db, self.saved_path, create=create, edit=edit)
+            except (OSError, sqlite3.Error, ValueError) as exc:
+                if not allow_unnamed or create or edit:
+                    raise ValueError(INVALID) from exc
+                # A damaged optional index must not hide independent run evidence.
+                records = Saved(db, None)
+            yield records
+
+    def page(self, query: str, offset: int, limit: int = 30, *, order="newest", status="all") -> dict:
+        with self.saved(allow_unnamed=True) as records:
+            page = records.runs(query, offset, limit, order, status)
+            if records.unnamed:
+                page["notice"] = "Local names are unavailable. " + INVALID
+            return page
 
     def get(self, run_id: str) -> dict:
         with self._connect(write=True) as db:
             self._recover(db)
-            row = db.execute("SELECT status, report, error FROM runs WHERE id = ?", (run_id,)).fetchone()
-            if row is None:
-                raise ValueError("No experiment with that ID")
-            trials = db.execute("SELECT sample FROM trials WHERE run_id = ? ORDER BY sequence", (run_id,)).fetchall()
+            return self._get(db, run_id)
+
+    def desktop_runs(self, ids: list[str]) -> list[dict]:
+        """Resolve local titles and all selected runs from one consistent snapshot."""
+        with self.saved(allow_unnamed=True) as records:
+            return [{**self._get(records.db, key), **records.run_name(key)} for key in ids]
+
+    @staticmethod
+    def _get(db: sqlite3.Connection, run_id: str) -> dict:
+        row = db.execute("SELECT status, report, error FROM runs WHERE id = ?", (run_id,)).fetchone()
+        if row is None:
+            raise ValueError("No experiment with that ID")
+        trials = db.execute("SELECT sample FROM trials WHERE run_id = ? ORDER BY sequence", (run_id,)).fetchall()
         status, data, error = row
         return {
             **json.loads(data), "run_id": run_id, "status": status, "error": error,
@@ -295,12 +299,6 @@ class History:
         }
 
     def delete(self, run_id: str) -> None:
-        with self._connect(write=True) as db:
-            self._recover(db)
-            deleted = db.execute("DELETE FROM runs WHERE id = ? AND status != 'running'", (run_id,))
-            if deleted.rowcount != 1:
-                raise ValueError("Run does not exist or is still active")
-
-
-def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+        # Legacy clients cannot approve deletion of other named records.
+        with self.saved() as records:
+            records.remove_unlinked(run_id)
