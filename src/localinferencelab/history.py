@@ -12,6 +12,8 @@ from threading import Event, Thread
 import time
 from uuid import uuid4
 
+from .workloads import request_counts
+
 SCHEMA_VERSION = 1
 HEARTBEAT_SECONDS = 2
 STALE_SECONDS = 45
@@ -221,11 +223,23 @@ class History:
             return None
         status, error, cancel_requested, data, count = row
         report = json.loads(data)
+        counts = request_counts(report["prompt_count"], report["repeats"],
+                                report.get("load_policy") == "unloaded_then_warmup")
         return {
             "id": run_id, "run_id": run_id, "status": status, "finished": status != "running",
             "error": error, "cancel_requested": bool(cancel_requested),
-            "total": report["prompt_count"] * (report["repeats"] + 1 + (report.get("load_policy") == "unloaded_then_warmup")), "saved": count,
+            "model": report.get("model"), "preset": report.get("preset"),
+            "total": counts["total"], "planned": counts["measured"], "saved": count,
         }
+
+    def trial_window(self, run_id: str, offset: int, end: int) -> list[dict]:
+        """Read only trials committed at the time of the progress snapshot."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT sample FROM trials WHERE run_id = ? ORDER BY sequence LIMIT ? OFFSET ?",
+                (run_id, end - offset, offset),
+            ).fetchall()
+        return [json.loads(row[0]) for row in rows]
 
     def list(self, limit: int = 50) -> list[dict]:
         if not 1 <= limit <= 1000:

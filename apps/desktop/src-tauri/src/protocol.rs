@@ -56,6 +56,11 @@ pub enum Request {
         usage: bool,
     },
     Refresh {},
+    Estimate {
+        prompts: u16,
+        repeats: u8,
+        cold_start: bool,
+    },
     Disconnect {},
     Review(Selection),
     Start {

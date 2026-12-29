@@ -11,7 +11,7 @@ from .core import validate_settings
 from .library import inventory, model_digest
 from .ollama import is_local_tag, local_capabilities, request
 from .preflight import parse_prompt_input
-from .workloads import builtins
+from .workloads import builtins, request_counts
 
 
 class Selection(TypedDict):
@@ -97,8 +97,8 @@ def review(selection: Selection) -> Review:
         warnings.append("Without a runtime snapshot, comparison differences will be unavailable.")
     if available is None:
         warnings.append("Available memory could not be checked. Close unnecessary applications before starting.")
-    total = len(prompts) * (1 + repeats + int(selection["cold_start"]))
-    if total > 100:
+    counts = request_counts(len(prompts), repeats, selection["cold_start"])
+    if counts["total"] > 100:
         warnings.append("This long workload can reach the time limit. Each finished trial is saved as it completes.")
     key = uuid4().hex
     settings = {k: v for k, v in selection.items() if k not in ("custom", "digest")}
@@ -107,7 +107,5 @@ def review(selection: Selection) -> Review:
         {**settings, "prompts": prompts, "prompt_hash": fingerprint, "expected_digest": digest},
         {"review_id": key, "label": label, "model": model, "digest": digest, "version": version,
          "capabilities": capabilities, "warnings": warnings, "keyed": keyed, "prompts": prompts,
-         "total": total, "measured": len(prompts) * repeats, "warmups": len(prompts),
-         "unloaded": len(prompts) if selection["cold_start"] else 0,
-         "maximum_output": total * cap, "settings": settings},
+         **counts, "maximum_output": counts["total"] * cap, "settings": settings},
     )

@@ -12,8 +12,9 @@ from .jobs import Jobs
 from .library import inventory, snapshot
 from .metrics import summarize
 from .planning import Review, review
+from .progress import Progress
 from .reports import FORMATS, shareable_report, write_report
-from .workloads import LEVELS, TASKS, builtins, lookup
+from .workloads import LEVELS, TASKS, bank, builtins, lookup, request_counts
 
 
 def identifier(value: object) -> str:
@@ -49,6 +50,7 @@ class Desktop:
     def __init__(self, history: History):
         self.history = history
         self.jobs = Jobs(history)
+        self.progress = Progress()
         self.transfers = Downloads(history.path)
         self.connected = False
         self.pending: Review | None = None
@@ -66,9 +68,13 @@ class Desktop:
         work = self.jobs.state(run) if run else None
         transfer = self.transfers.state(download) if download else None
         if work:
-            work["owned"] = self.jobs.owned() == run
+            self.last_run = run
+            work["owned"] = self.jobs.owned() == run and not work["finished"]
+            work["label"] = label(work["preset"])
+            work.update(self.progress.observe(self.history, work))
         if transfer:
-            transfer["owned"] = self.transfers.owned() == download
+            self.last_download = download
+            transfer["owned"] = self.transfers.owned() == download and transfer["state"] == "running"
         return {"run": work, "download": transfer}
 
     def require_idle(self) -> None:
@@ -106,6 +112,13 @@ class Desktop:
         if op == "activity":
             fields(args)
             return self.activity()
+        if op == "estimate":
+            fields(args, "prompts", "repeats", "cold_start")
+            prompts, repeats = args["prompts"], args["repeats"]
+            if (type(prompts) is not int or not 1 <= prompts <= max(len(bank()), 100)
+                    or type(repeats) is not int or not 1 <= repeats <= 20 or type(args["cold_start"]) is not bool):
+                raise ValueError("Check the number of prompts and repeats.")
+            return request_counts(prompts, repeats, args["cold_start"])
         if op == "history":
             fields(args, "query", "offset")
             page = self.history.page(args["query"], args["offset"])
@@ -144,7 +157,15 @@ class Desktop:
             return result
         if op == "refresh":
             fields(args)
-            return snapshot(*inventory()) if self.connected else snapshot(None, {})
+            if not self.connected:
+                return snapshot(None, {})
+            # If contact is lost, require an explicit reconnect. An older
+            # approval must never start work against a changed installation.
+            self.pending = None
+            self.connected = False
+            result = snapshot(*inventory())
+            self.connected = True
+            return result
         if op == "cancel":
             fields(args, "id")
             key = identifier(args["id"])

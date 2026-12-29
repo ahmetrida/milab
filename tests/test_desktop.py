@@ -147,3 +147,73 @@ class DesktopTests(unittest.TestCase):
         for kind in ("csv", "json", "html"):
             content = self.app.execute("export", {"id": key, "format": kind})["content"]
             self.assertNotIn("private-", content)
+
+    def test_planned_trials_are_available_offline_and_match_review(self):
+        counts = {"prompts": 3, "repeats": 3, "cold_start": True}
+        estimate = self.app.execute("estimate", counts)
+        self.assertEqual(estimate, {"total": 15, "measured": 9, "unloaded": 3, "warmups": 3})
+        self.assertEqual(self.app.execute("estimate", {**counts, "prompts": 120, "repeats": 20})["total"], 2640)
+        for override in ({"prompts": 0}, {"prompts": 121}, {"repeats": True}, {"repeats": 21},
+                         {"repeats": -1}, {"cold_start": 1}, {"extra": 0}):
+            with self.assertRaises(ValueError):
+                self.app.execute("estimate", {**counts, **override})
+        self.app.connected = True
+        with (patch("localinferencelab.planning.inventory", return_value=INVENTORY),
+              patch("localinferencelab.planning.request", return_value={"capabilities": ["completion"]})):
+            review = self.app.execute("review", {**PLAN, "cold_start": True})
+        self.assertEqual(estimate, {k: review[k] for k in estimate})
+
+    def test_progress_recovers_counters_and_observes_another_sessions_final_status(self):
+        key = self.history.start({"created_at": utc_now(), "prompt_count": 1, "repeats": 4,
+                                  "model": TAG, "preset": "exact-check-v1",
+                                  "load_policy": "unloaded_then_warmup"})
+        rows = [
+            {"repeat": -1, "cold_start": True}, {"repeat": 0, "warmup": True},
+            {"repeat": 1, "has_thinking": True, "has_answer": False, "done_reason": "length"},
+            {"repeat": 2, "has_answer": True, "done_reason": "stop"},
+            {"repeat": 3, "has_answer": True, "done_reason": "length"},
+            {"repeat": 4, "status": "cancelled"},
+        ]
+        for sequence, row in enumerate(rows[:4], start=1):
+            self.history.add_trial(key, sequence, row)
+        observed = self.app.execute("activity", {})["run"]
+        self.assertEqual((observed["saved"], observed["total"], observed["planned"]), (4, 6, 4))
+        self.assertEqual((observed["completed"], observed["answers"]["complete"]), (2, 1))
+        self.assertEqual((observed["model"], observed["label"]), (TAG, "Exact Check V1"))
+        with patch.object(self.history, "trial_window", wraps=self.history.trial_window) as read:
+            self.assertEqual(observed, self.app.execute("activity", {})["run"])
+            read.assert_not_called()
+            for sequence, row in enumerate(rows[4:], start=5):
+                self.history.add_trial(key, sequence, row)
+            resumed = Desktop(self.history)
+            self.addCleanup(resumed.close)
+            current = resumed.execute("activity", {})["run"]
+            self.assertEqual(current, self.app.execute("activity", {})["run"])
+            read.assert_called_with(key, 4, 6)
+        self.history.finish(key, "cancelled", None)
+        final = self.app.execute("activity", {})["run"]
+        self.assertEqual(final["status"], "cancelled")
+        self.assertFalse(final["owned"])
+        self.assertEqual(final["completed"], 3)
+        self.assertEqual(final["answers"]["truncated"], 2)
+        self.assertEqual(final["answers"]["thinking_only"], 1)
+        self.assertEqual(final["answers"], self.app.execute("detail", {"id": key})["answers"])
+        next_id = self.history.start({"created_at": utc_now(), "prompt_count": 1, "repeats": 3, "model": TAG})
+        active = self.app.execute("activity", {})["run"]
+        self.assertEqual(active["id"], next_id)
+        self.assertEqual(active["answers"]["truncated"], 0)
+
+    @patch("localinferencelab.desktop.inventory", side_effect=RuntimeError("Lost connection"))
+    def test_lost_connection_requires_a_fresh_review_and_explicit_reconnect(self, inventory):
+        self.app.connected = True
+        with (patch("localinferencelab.planning.inventory", return_value=INVENTORY),
+              patch("localinferencelab.planning.request", return_value={"capabilities": ["completion"]})):
+            preview = self.app.execute("review", PLAN)
+        with self.assertRaisesRegex(RuntimeError, "Lost connection"):
+            self.app.execute("refresh", {})
+        self.assertFalse(self.app.connected)
+        self.assertIsNone(self.app.pending)
+        with self.assertRaisesRegex(ValueError, "Start Local AI"):
+            self.app.execute("start", {"review_id": preview["review_id"]})
+        self.assertIsNone(self.app.execute("refresh", {})["version"])
+        inventory.assert_called_once_with()
