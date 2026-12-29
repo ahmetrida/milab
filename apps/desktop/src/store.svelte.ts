@@ -9,6 +9,7 @@ import type {
   Order,
   RunStatus,
   SavedComparison,
+  ReportSource,
   Format,
   HistoryPage,
   Model,
@@ -153,6 +154,8 @@ export const ui = $state({
   selected: [] as Entry[],
   comparison: null as Comparison | null,
   reportMode: 'html' as Format,
+  reportSource: null as ReportSource | null,
+  compareMetric: 'elapsed_ns',
   activity: { run: null, download: null } as Activity,
   jobs: null as JobView | null,
   lastJob: '',
@@ -323,6 +326,10 @@ export function guide(i: number) {
   go('guide', true)
   ui.guide = i
   ui.step = 0
+}
+export function report(source: ReportSource) {
+  ui.reportSource = source
+  go('report', true)
 }
 export function detail(id: string) {
   if (ui.result?.run_id !== id) ui.result = null

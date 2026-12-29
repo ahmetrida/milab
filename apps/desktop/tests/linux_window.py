@@ -10,6 +10,8 @@ from subprocess import Popen, run
 from tempfile import TemporaryDirectory
 import time
 
+from localinferencelab.history import History, utc_now
+
 ELEMENT = "element-6066-11e4-a52e-4f735466cecf"
 APP = (Path(__file__).resolve().parents[1] / "src-tauri/target/debug/meridian").resolve()
 
@@ -49,9 +51,11 @@ def check(home: Path):
         session = "/session/" + value["sessionId"]
         send("POST", session + "/timeouts", {"implicit": 12000})
 
+        def find(selector):
+            return send("POST", session + "/element", {"using": "css selector", "value": selector})
+
         def element(selector):
-            found = send("POST", session + "/element", {"using": "css selector", "value": selector})
-            return session + "/element/" + found[ELEMENT]
+            return session + "/element/" + find(selector)[ELEMENT]
 
         def click(selector):
             send("POST", element(selector) + "/click", {})
@@ -76,6 +80,30 @@ def check(home: Path):
         run([str(APP)], env=env, check=True, timeout=15)
         assert "Overview" in send("GET", element("#routeTitle") + "/text")
         print("A second launch returned to the original application.", flush=True)
+
+        # The real host and worker must render a report without connecting to Ollama.
+        # Seed the disposable profile only after checking a genuinely empty first launch.
+        history = History(home / "LocalInferenceLab" / "history.sqlite3")
+        marker = "private-native-fixture"
+        key = history.start({"model": marker, "created_at": utc_now(), "engine": "ollama",
+                             "prompt_count": 1, "repeats": 3, "model_identity": "unavailable"})
+        history.finish(key, "failed", f"{marker} was unavailable.")
+        click('[data-focus="nav-results"]')
+        click(f'.main-record[data-focus="result-{key}"]')
+        click('button[data-focus="export-run"]')
+        frame = find('iframe[title="HTML report preview"]')
+        send("POST", session + "/frame", {"id": frame})
+        try:
+            assert send("GET", element("h1") + "/text") == "Benchmark report"
+            assert marker not in send("GET", element("body") + "/text")
+        finally:
+            send("POST", session + "/frame", {"id": None})
+        click('button[data-format="json"]')
+        text = send("GET", element("pre.report-text") + "/text")
+        assert marker not in text and key not in text
+        report = json.loads(text)
+        assert report["status"] == "failed" and report["samples"] == []
+        print("The native desktop previewed redacted HTML and JSON while disconnected.", flush=True)
     finally:
         try:
             if session:

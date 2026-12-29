@@ -150,10 +150,16 @@ pub enum Request {
         manifest: String,
         confirm: bool,
     },
-    // Only the native file dialog command can request the contents of a report.
+    // Only the native preview and save commands can construct these requests.
     #[serde(skip_deserializing)]
     Export {
         id: String,
+        format: Format,
+    },
+    #[serde(skip_deserializing)]
+    ExportComparison {
+        ids: Vec<String>,
+        method: String,
         format: Format,
     },
 }
@@ -204,11 +210,22 @@ impl Failure {
     }
 }
 
-pub fn valid_id(id: &str) -> bool {
-    id.len() == 32
-        && id
+pub fn lower_hex(value: &str, size: usize) -> bool {
+    value.len() == size
+        && value
             .bytes()
             .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+}
+
+pub fn valid_id(id: &str) -> bool {
+    lower_hex(id, 32)
+}
+
+fn valid_method(method: &str) -> bool {
+    (1..=64).contains(&method.len())
+        && method
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
 }
 
 fn valid_title(title: &str) -> bool {
@@ -242,8 +259,11 @@ impl Request {
             | Request::Start { review_id: id }
             | Request::Discard { review_id: id } => valid_id(id),
             Request::Compare { ids } => valid_selection(ids),
+            Request::ExportComparison { ids, method, .. } => {
+                valid_selection(ids) && valid_method(method)
+            }
             Request::SaveComparison { ids, method, title } => {
-                valid_selection(ids) && valid_title(title) && method.len() <= 64
+                valid_selection(ids) && valid_title(title) && valid_method(method)
             }
             Request::Rename {
                 id,
@@ -297,6 +317,9 @@ mod tests {
             json!({"op":"hello","args":{},"v":2}),
             json!({"op":"history","args":{"query":"","offset":0,"path":"/tmp"}}),
             json!({"op":"export","args":{"id":"f".repeat(32),"format":"json"}}),
+            json!({"op":"export_comparison","args":{
+                "ids":["a".repeat(32),"b".repeat(32)],"method":"paired-observed-v2","format":"csv"
+            }}),
             json!({"op":"shell","args":{}}),
         ] {
             assert!(serde_json::from_value::<Request>(msg).is_err());

@@ -1,4 +1,6 @@
 import { test as base, expect, type Page } from '@playwright/test'
+import { createHash } from 'node:crypto'
+import type { ReportSource } from '../../src/contracts'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -33,6 +35,7 @@ export async function launch(page: Page, profile: string) {
   const errors: string[] = []
   const network: string[] = []
   const reports: { format: string; content: string }[] = []
+  const picker = { next: 'save' as 'save' | 'cancel' | 'fail' }
   let sequence = 0
   const exited = once(child, 'exit')
   child.stderr.resume()
@@ -40,8 +43,14 @@ export async function launch(page: Page, profile: string) {
   await page.exposeFunction('testInvoke', async (command: string, params: Record<string, unknown>) => {
     let request
     if (command === 'request') request = params.message
-    else if (command === 'save_report') request = { op: 'export', args: params }
-    else throw Error('Unexpected native command in offline tests')
+    else if (command === 'preview_report' || command === 'save_report') {
+      const source = params.source as ReportSource
+      const format = params.format
+      request =
+        source.kind === 'run'
+          ? { op: 'export', args: { id: source.id, format } }
+          : { op: 'export_comparison', args: { ids: source.ids, method: source.method, format } }
+    } else throw Error('Unexpected native command in offline tests')
     if (!request || typeof request !== 'object') throw Error('Missing desktop request')
     const id = ++sequence
     child.stdin.write(JSON.stringify({ ...request, v: 1, id }) + '\n')
@@ -50,8 +59,16 @@ export async function launch(page: Page, profile: string) {
     const packet = JSON.parse(value)
     if (packet.id !== id || packet.v !== 1) throw Error('Worker reply mismatch')
     if (packet.error) throw Error(packet.error)
-    if (command === 'save_report') {
-      reports.push({ format: String(params.format), content: packet.result.content })
+    if (command === 'preview_report' || command === 'save_report') {
+      const content: string = packet.result.content
+      const digest = createHash('sha256').update(content).digest('hex')
+      if (command === 'preview_report') return { content, digest }
+      if (digest !== params.digest) throw Error('Report changed after preview')
+      const choice = picker.next
+      picker.next = 'save'
+      if (choice === 'cancel') return false
+      if (choice === 'fail') throw Error('Choose a new filename in a writable folder.')
+      reports.push({ format: String(params.format), content })
       return true
     }
     return packet.result
@@ -84,7 +101,7 @@ export async function launch(page: Page, profile: string) {
       clearTimeout(timeout)
     }
   }
-  return { errors, network, reports, close }
+  return { errors, network, reports, picker, close }
 }
 
 type Session = Awaited<ReturnType<typeof launch>>

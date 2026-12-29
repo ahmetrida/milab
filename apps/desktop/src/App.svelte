@@ -35,6 +35,7 @@
   import Library from './Library.svelte'
   import Benchmark from './Benchmark.svelte'
   import Evidence from './Evidence.svelte'
+  import Report from './Report.svelte'
   import Learning from './Learning.svelte'
   import Preferences from './Preferences.svelte'
   import Dialogs from './Dialogs.svelte'
@@ -328,7 +329,8 @@
           {#if ui.route === 'home'}<Overview />
           {:else if ui.route === 'library'}<Library />
           {:else if ['lab', 'work'].includes(ui.route)}<Benchmark />
-          {:else if ['results', 'compare', 'details', 'report'].includes(ui.route)}<Evidence />
+          {:else if ui.route === 'report' && ui.reportSource}<Report source={ui.reportSource} />
+          {:else if ['results', 'compare', 'details'].includes(ui.route)}<Evidence />
           {:else if ['learn', 'guide', 'lesson'].includes(ui.route)}<Learning />
           {:else if ui.route === 'settings'}<Preferences />{/if}
         </div>
