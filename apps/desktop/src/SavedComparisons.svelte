@@ -84,14 +84,13 @@
       <div class="saved-item">
         <button
           class="row pick"
-          aria-label={'Open ' + item.title}
           aria-pressed={ui.group?.id === item.id}
           disabled={ui.working || !!item.problem || busy}
           onclick={() => openSaved(item)}
         >
           <span class="badge"><Bookmark size={20} /></span>
           <span class="group tight fill">
-            <strong>{item.title}</strong>
+            <strong><span class="sr">Open </span>{item.title}</strong>
             <small>{item.ids.length} runs · {when(item.created_at)}</small>
             <small>Reference {item.ids[0].slice(0, 8)} · {item.method}</small>
           </span>
