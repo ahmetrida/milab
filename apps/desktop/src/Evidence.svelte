@@ -5,6 +5,7 @@
   import { followRun } from './runtime'
   import type { Entry } from './contracts'
   import { clearComparison, startCompare } from './history'
+  import { outputLimit } from './conditions'
   import Results from './Results.svelte'
   import Compare from './Compare.svelte'
   import Origami from './Origami.svelte'
@@ -25,7 +26,9 @@
       .slice(0, 6)
       .map((r) => ({
         label: r.title || r.model,
-        detail: (r.title ? r.model + ' · ' : '') + r.label + ' · ' + when(r.created_at),
+        detail: [r.title && r.model, r.label, outputLimit(r), when(r.created_at)]
+          .filter(Boolean)
+          .join(' · '),
         icon: 'FileText',
         pick: () => (comparing ? select(r) : detail(r.run_id))
       }))
@@ -185,7 +188,10 @@
               <span class="group tight fill">
                 <strong>{row.title || row.model}</strong><span class="small">
                   {row.title ? row.model + ' · ' : ''}{row.label} · {when(row.created_at)}
-                </span><code class="small">{row.run_id.slice(0, 8)}</code>
+                </span>
+                <span class="small">
+                  {outputLimit(row)} · <code class="small">{row.run_id.slice(0, 8)}</code>
+                </span>
               </span>
               <span class={['pill', { good: row.status === 'complete', warn: row.status !== 'complete' }]}>
                 {row.status}

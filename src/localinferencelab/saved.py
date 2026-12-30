@@ -69,6 +69,21 @@ def label(preset: str | None) -> str:
     return "Saved workload" if preset else "Custom prompts"
 
 
+def recorded_output_limit(report: dict) -> int | None:
+    """Do not infer a cap from a preset, generated length or the current defaults."""
+    limit = report.get("output_token_limit")
+    if type(limit) is not int or not 1 <= limit <= 2048:
+        return None
+    options = report.get("generation_options")
+    if options is not None:
+        if not isinstance(options, dict):
+            return None
+        requested = options.get("num_predict", limit)
+        if type(requested) is not int or requested != limit:
+            return None
+    return limit
+
+
 class Saved:
     def __init__(self, db: sqlite3.Connection, path: Path | None, *, create=False, edit=False):
         self.db = db
@@ -128,7 +143,7 @@ class Saved:
                           "title": title_text, "revision": rev or key,
                           "model": report.get("model"), "preset": report.get("preset"),
                           "label": label(report.get("preset")), "prompt_count": report.get("prompt_count"),
-                          "repeats": report.get("repeats")})
+                          "repeats": report.get("repeats"), "output_token_limit": recorded_output_limit(report)})
         return {"items": items, "offset": offset, "limit": limit, "total": total}
 
     def run_name(self, key: str) -> dict:

@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 import time
 
 from localinferencelab.history import History, utc_now
+from history_profile import exact_checks
 from recovery_profile import seed
 
 ELEMENT = "element-6066-11e4-a52e-4f735466cecf"
@@ -117,6 +118,19 @@ def check(home: Path):
             assert send("GET", element("#lab-" + field) + "/property/value") == expected
         assert len(history.list()) == 2 and history.active_run_id() is None
         print("The native window prepared a draft without starting or replacing a run.", flush=True)
+
+        reference, candidate = exact_checks(history)
+        click('[data-focus="nav-compare"]')
+        for run_id, limit in ((reference, "128 tokens"), (candidate, "1 token")):
+            row = f'.main-record[data-focus="result-{run_id}"]'
+            assert f"Output limit {limit}" in send("GET", element(row) + "/text")
+            click(row)
+        click(".compare button.primary")
+        assert "generation settings differ" in send("GET", element("#blockers-0") + "/text")
+        table = 'table[aria-label="Changed settings for Run 2"]'
+        assert send("GET", element(table + " tbody td:first-of-type") + "/text") == "128 tokens"
+        assert send("GET", element(table + " tbody td:last-of-type") + "/text") == "1 token"
+        print("The native window distinguished two unnamed runs and withheld the mismatched timings.", flush=True)
     finally:
         try:
             if session:

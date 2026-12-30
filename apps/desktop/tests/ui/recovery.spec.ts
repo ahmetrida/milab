@@ -28,7 +28,9 @@ test('observes an expired run, reopens saved trials and prepares an independent 
     const shots = process.env.MERIDIAN_SCREENSHOTS
     if (shots) await page.screenshot({ path: path.join(shots, 'recovered.png') })
     await button('Review saved trials').click()
-    await expect(page.getByText(/Recorded attempts 1/)).toBeVisible()
+    await expect(page.getByText('2 trials saved · 1 measured attempt · 1 warm-up')).toBeVisible()
+    await expect(page.getByText(/8 planned measured requests have no saved attempt/)).toBeVisible()
+    await expect(page.getByText(/Cancelled 0/)).toHaveCount(0)
     await expect(page.getByText(/Inconclusive. No answers/)).toBeVisible()
     await page.getByText('Prepare another run', { exact: true }).click()
     const larger = page.getByRole('checkbox', { name: /Try a 256-token limit/ })

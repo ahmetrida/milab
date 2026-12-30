@@ -4,6 +4,7 @@
   import { clearComparison } from './history'
   import SavedComparisons from './SavedComparisons.svelte'
   import { metricName, measurement, words } from './format'
+  import { changedSettings, conditionValue, limitsDiffer, outputLimit } from './conditions'
   import { call, message } from './bridge'
   let busy = $state(false),
     error = $state('')
@@ -74,7 +75,9 @@
           </div>
         </div>
         <button class="link left" onclick={() => detail(row.run_id)}>{row.title || row.model}</button>
-        <small>{row.title ? row.model + ' · ' : ''}{row.label}</small><small>
+        <small>{row.title ? row.model + ' · ' : ''}{row.label}</small>
+        <small>{outputLimit(row)}</small>
+        <small>
           {when(row.created_at)} · {row.run_id.slice(0, 8)}
         </small>
       </div>
@@ -153,10 +156,17 @@
     </p>
   </section>
   {#each comparison.pairs as pair, i}
+    {const settingsDiffer = $derived(
+      pair.condition_differences.some((d) => d.field === 'generation_options')
+    )}
+    {const changes = $derived(
+      settingsDiffer ? changedSettings(comparison.runs[0], comparison.runs[i + 1]) : []
+    )}
+    {const details = $derived(pair.condition_differences.filter((d) => d.field !== 'generation_options'))}
     <section class="card stack">
       <h2>Run {i + 2} · {comparison.runs[i + 1].title || comparison.runs[i + 1].model}</h2>
       {#if pair.delta_blockers.length}
-        <div class="pad group tight">
+        <div class="pad group tight" id={'blockers-' + i}>
           <strong>Differences withheld</strong>
           {#each pair.delta_blockers as reason}<span>{reason}</span>{/each}
         </div>
@@ -165,6 +175,34 @@
           No prompt has enough compatible observations for this measurement. The reason appears alongside
           each prompt.
         </p>
+      {/if}
+      {#if changes.length}
+        <div class="group tight">
+          <table class="settings" aria-label={'Changed settings for Run ' + (i + 2)}>
+            <thead>
+              <tr>
+                <th scope="col">Setting</th><th scope="col">Reference</th><th scope="col">Run {i + 2}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each changes as setting}
+                <tr>
+                  <th scope="row">{setting.label}</th>
+                  <td>{setting.reference}</td>
+                  <td>{setting.candidate}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          {#if limitsDiffer(comparison.runs[0], comparison.runs[i + 1])}
+            <p class="small">
+              A lower output limit can end a request sooner by cutting off the answer. Use the same limit
+              and generation settings for a timing comparison.
+            </p>
+          {/if}
+        </div>
+      {:else if settingsDiffer}
+        <p class="small">The saved generation settings differ. The exact change is unavailable.</p>
       {/if}
       {#if pair.prompts.length}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users must be able to scroll wide evidence tables.) -->
@@ -185,8 +223,12 @@
                     {measurement(m.right.median, m.unit)}
                   </td>
                   <td>{m.paired_measurements}</td><td>
-                    {m.delta_unavailable_reason ||
-                      measurement(m.median_paired_delta_right_minus_left, m.unit)}
+                    {#if m.delta_unavailable_reason && pair.delta_blockers.includes(m.delta_unavailable_reason)}
+                      <span aria-describedby={'blockers-' + i}>Withheld</span>
+                    {:else}
+                      {m.delta_unavailable_reason ||
+                        measurement(m.median_paired_delta_right_minus_left, m.unit)}
+                    {/if}
                     {#if Object.keys(m.excluded_pairs).length}<details>
                         <summary>
                           Exclusions
@@ -204,11 +246,19 @@
       <details>
         <summary>Condition differences and method</summary>
         <div class="group">
-          {#each pair.condition_differences as d}<div class="pad">
+          {#each details as d}<div class="pad group tight">
               <strong>{words(d.field)}</strong>
-              <p>{JSON.stringify(d.left)} → {JSON.stringify(d.right)}</p>
+              <dl>
+                <dt>Reference</dt>
+                <dd>{conditionValue(d.field, d.left)}</dd>
+                <dt>Run {i + 2}</dt>
+                <dd>{conditionValue(d.field, d.right)}</dd>
+              </dl>
             </div>
-          {:else}<p>No differences were found in the available conditions.</p>{/each}
+          {/each}
+          {#if !pair.condition_differences.length}
+            <p>No differences were found in the available conditions.</p>
+          {/if}
           <code>{pair.method_version}</code>{#each pair.limits as note}<small>{note}</small>{/each}
         </div>
       </details>
@@ -256,11 +306,29 @@
   select {
     max-width: 340px;
   }
-  td {
+  .tablebox td {
     min-width: 112px;
   }
-  td:last-child {
+  .tablebox td:last-child {
     min-width: 190px;
     white-space: normal;
+  }
+  .settings {
+    table-layout: fixed;
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .settings :is(td, th) {
+    min-width: 0;
+    padding: 11px clamp(6px, 1.4vw, 15px);
+    overflow-wrap: anywhere;
+  }
+  .settings tbody th {
+    background: transparent;
+  }
+  .settings tbody tr:last-child th {
+    border-bottom: none;
   }
 </style>

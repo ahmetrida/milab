@@ -59,6 +59,29 @@ class SavedTests(unittest.TestCase):
             self.assertNotIn("private", " ".join(db.iterdump()))
             self.assertEqual(db.execute("PRAGMA integrity_check").fetchone(), ("ok",))
 
+    def test_output_limit_follows_each_run_in_history_selection_and_offline_comparisons(self):
+        keys = [self.run_record(output_token_limit=cap, generation_options={"num_predict": cap})
+                for cap in (128, 1)]
+        before = [self.store.get(key) for key in keys]
+        saved = self.save(keys)
+        other = self.open()
+        rows = other.execute("history", {"query": "same:local", "offset": 0})["items"]
+        limits = {row["run_id"]: row["output_token_limit"] for row in rows}
+        self.assertEqual([limits[key] for key in keys], [128, 1])
+        self.assertIsNone(limits[self.ids[0]])
+        self.assertTrue(all("generation_options" not in row for row in rows))
+        result = other.execute("open_comparison", {"id": saved["id"]})["comparison"]
+        self.assertEqual([row["output_token_limit"] for row in result["runs"]], [128, 1])
+        self.assertEqual([self.store.get(key) for key in keys], before)
+
+    def test_invalid_or_conflicting_output_limits_are_unavailable(self):
+        for declared, actual in [(1, True), (128, 1), (True, 1), (0, 0), (2049, 2049),
+                                 ("128", 128), (1.5, 1.5), (None, 512)]:
+            with self.subTest(declared=declared, actual=actual):
+                key = self.run_record(output_token_limit=declared, generation_options={"num_predict": actual})
+                self.assertIsNone(self.store.page(key, 0)["items"][0]["output_token_limit"])
+                self.assertIsNone(self.app.execute("detail", {"id": key})["output_token_limit"])
+
     def test_each_count_restores_the_first_choice_after_restart_with_the_same_model(self):
         for count in range(2, 6):
             order = self.ids[:count][::-1]

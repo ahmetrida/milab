@@ -16,7 +16,7 @@ from .metrics import summarize
 from .planning import Review, review
 from .progress import Progress
 from .reports import FORMATS, shareable_report, write_report
-from .saved import identifier, label, name, run_ids
+from .saved import identifier, label, name, recorded_output_limit, run_ids
 from .workloads import LEVELS, TASKS, bank, builtins, request_counts
 
 
@@ -35,6 +35,7 @@ def local_view(report: dict) -> dict:
                 "created_at", "error", "hardware", "title", "revision"):
         public[key] = report.get(key)
     public["label"] = label(report.get("preset"))
+    public["output_token_limit"] = recorded_output_limit(report)
     public["observe_runtime"] = report.get("observe_runtime")
     return public
 

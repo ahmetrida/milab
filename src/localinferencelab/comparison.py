@@ -16,7 +16,16 @@ METRICS = {
     "prompt_tokens_per_second": "tokens/s",
     "generation_tokens_per_second": "tokens/s",
 }
-CONDITIONS = ("engine", "engine_version", "protocol_version", "platform", "hardware", "generation_options")
+# Only these fields block every metric. Report the actual categories that changed
+# without copying model, device or configuration values into a public reason.
+CONDITIONS = {
+    "engine": "The inference engines differ.",
+    "engine_version": "The engine versions differ.",
+    "protocol_version": "The request protocols differ.",
+    "platform": "The recorded operating system details differ.",
+    "hardware": "The recorded hardware details differ.",
+    "generation_options": "The generation settings differ.",
+}
 PRESENTATION_FIELDS = (
     "run_id", "model", "model_digest", "model_identity", "quantization", "status",
     "preset", "prompt_sha256", "prompt_count", "repeats", "observation_version", "load_policy",
@@ -145,8 +154,7 @@ def compare_runs(left: dict, right: dict) -> dict:
     blockers = []
     if not shared_workload:
         blockers.append("Prompt fingerprints or counts do not match")
-    if any(row["field"] in CONDITIONS for row in differences):
-        blockers.append("Recorded runtime, hardware or generation settings differ")
+    blockers.extend(CONDITIONS[row["field"]] for row in differences if row["field"] in CONDITIONS)
     if not all(_conditions_known(side) for side in (left, right)):
         blockers.append("Required run conditions are unavailable")
     elif any(side["generation_options"]["seed"] == -1 for side in (left, right)):

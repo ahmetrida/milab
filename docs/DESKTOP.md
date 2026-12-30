@@ -72,7 +72,7 @@ These tests use a fresh local profile and the packaged engine. Only the native c
 
 1. Reopen Meridian. If the local worker stopped responding, choose **Reopen local history**. This starts offline. Review any operation that was in flight before trying it again.
 2. Choose **View progress** for active work. A session can stop only its own requests. After eight seconds without a signal, Meridian shows **Waiting for an update**. If 45 seconds pass without a signal, it marks the operation interrupted at the next check. Ollama may still be working. Refresh the Model Library before retrying a transfer.
-3. Use **Review saved trials** on Overview or open the run in **Benchmark Results**. Counts include only saved attempts. For an interrupted run Meridian cannot tell whether an unrecorded request reached the model.
+3. Use **Review saved trials** on Overview or open the run in **Benchmark Results**. The saved total includes warm-ups, cold starts and measured attempts. A run can stop during a warm-up or between requests without cancelling a measured request. For an interrupted run Meridian cannot tell whether an unrecorded request reached the model.
 4. To make a separate draft, expand **Prepare another run** and choose **Use settings in Lab**. Meridian checks the built-in workload version and prompts. A larger output limit is optional when an answer was cut off and the context permits it. Cold start stays off unless you opt in again. Custom prompt text must come from your current draft or original file.
 5. Reconnect when ready. Check the model and settings, then review before starting. A changed model requires a new selection. The earlier evidence remains available, including when different settings prevent a timing comparison.
 
@@ -92,6 +92,8 @@ The job stages only the host, its verified worker, guides, checksums and depende
 4. To print or save a PDF, open the saved HTML in a browser. Expand the sections you want to include and turn off browser headers and footers to keep file paths out of the printout. This uses the browser's print service. There is no native PDF writer.
 
 The first run is the reference. Each later run is compared only with that reference. The report includes all measured metrics, regardless of which one is selected on screen. Negative time differences indicate a shorter wait for the candidate. A missing difference is explained in the report. It does not imply a tie.
+
+History and comparison slots show each recorded output limit. A missing or conflicting limit is unavailable. When generation settings differ, the desktop lists the changed controls beside the reference. For example, a one-token answer can end sooner because it was cut short. The app keeps the measured times but withholds the paired difference. Expand **Exclusions** to see why individual repeats were excluded. In Exact Check, **No eligible answers** means there was nothing to grade for that prompt. A score of **0 / 3** means three answers were graded and none matched.
 
 Comparison JSON uses `meridian-comparison-v1` with ordered runs, per-reference pairs, method and redaction versions. It uses zero-based prompt indices. HTML and comparison CSV display one-based prompt numbers. CSV includes units and one row per prompt and metric, or a summary row when a pair has no aligned measurements. Single-run CSV keeps the original zero-based index and has one row per trial. None of these reports is a restorable history backup.
 

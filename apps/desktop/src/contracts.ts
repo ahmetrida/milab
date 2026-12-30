@@ -167,6 +167,7 @@ export interface Entry {
   preset: string | null
   prompt_count: number
   repeats: number
+  output_token_limit?: number | null
 }
 export interface Page<T> {
   items: T[]
@@ -223,12 +224,13 @@ export interface Summary extends Entry {
     unknown: number
   }
   execution: {
-    planned: number
+    planned: number | null
     attempted: number
     completed: number
     failed: number
-    unrecorded: number
+    unrecorded: number | null
     cancelled: number
+    interrupted: number
   }
   findings: { completion: string; score: string; limits: string }
   interpretation_version: string
@@ -237,7 +239,6 @@ export interface Summary extends Entry {
   elapsed_iqr_seconds: number | null
   timed_measured_trials: number
   run_elapsed_seconds?: number
-  output_token_limit?: number
   generation_options?: {
     temperature: number
     seed: number

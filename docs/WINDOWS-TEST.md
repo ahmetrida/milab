@@ -28,7 +28,7 @@ Use **smollm2:135m** if listed. Otherwise **qwen3:4b** works for this check and 
 
 ## 3. Connect only when ready
 
-1. Look for **Windows test build** and **Overview**. Stop if the label is missing or if you see history from the ordinary application.
+1. Look for **Windows test build** and **Overview**. Stop if the label is missing or if you see history from the ordinary application. A newer validation build can read earlier test records. Close the older test window first. To check a saved comparison, stay disconnected and open **Comparison**. You can check previous results without running either test again.
 2. Choose **Connect Ollama**. On first use both agreements should be unchecked. Read the General Terms and Conditions and Usage Conditions. Continue only if comfortable with both. Check both boxes and choose **Connect Ollama**.
 3. If connection fails, open Ollama normally from Start, repeat `ollama list` and try **Retry connection** once. If your local model is unavailable or marked as remote, stop here. Skip model downloads and use only the built-in prompts.
 
@@ -38,13 +38,13 @@ Use **smollm2:135m** if listed. Otherwise **qwen3:4b** works for this check and 
 2. Select **Review benchmark**. Expect three prompts, nine measured requests and twelve total requests including the warm-ups. Confirm the model and choose **Start benchmark**. If the PC becomes unresponsive or a request stalls, use **Stop benchmark** and **Stop operation** when the app responds. Avoid ending processes.
 3. When the benchmark ends, choose **Open results**. Note **Completed requests**, **Reached output limit** and **Eligible answers**. A low exact score can be valid. The format of the answer matters.
 4. Expand **Prepare another run** and choose **Use settings in Lab**. Change only **Output limit** to **1**. Review and start this separate run. A short-limit warning is expected. Look at the same counts again. An answer stopped at the limit must be excluded from scoring. A thinking model may produce no visible answer. If no answers qualify, the score should be inconclusive.
-5. In **Comparison**, select the 128-token run first, then the one-token run. Use **Compare selected**. The first should be the reference. Look for **Differences withheld** and an explanation about settings. The two runs must keep their original limits.
+5. In **Comparison**, select the 128-token run first, then the one-token run. Check each output limit in its slot. Use **Compare selected**. The first should be the reference. Look for **Differences withheld**, the two limits side by side and the reason. Expand **Exclusions** to inspect individual prompt counts. Save the comparison under a name you will recognise.
 
 ## 5. Stop and reopen safely
 
 1. In **Benchmark Lab**, choose **Complete benchmark**. Set **Output limit** to **128** and **Measured repeats** to **1**. Keep cold start off. Review and start it. This is a cancellation check. You do not need to finish all 120 prompts.
-2. After at least two trials are saved, choose **Stop benchmark**, then **Stop operation**. Wait for **Benchmark cancelled**. Open the results and note the number of saved trials. A request already in progress may finish during cancellation.
-3. Close Meridian normally. Reopen the same **Meridian.exe** and stay disconnected. Select **Review saved trials** or go to **Benchmark Results**. Check the saved count, the cancelled status and the two earlier runs. Nothing should restart on its own.
+2. After at least two trials are saved, choose **Stop benchmark**, then **Stop operation**. Wait for **Benchmark cancelled**. Open the results and note the final number beside **Trial evidence**. A request already in progress may finish during cancellation.
+3. Close Meridian normally. Reopen the same **Meridian.exe** and stay disconnected. Select **Review saved trials** or go to **Benchmark Results**. Check the saved count, the cancelled status and the two earlier runs. Nothing should restart on its own. In **Comparison**, open the saved comparison and check both limits and the reference order.
 4. In PowerShell run `ollama list` again. Your models should still be present. No forced crash, reboot, uninstall or database edit is needed.
 
 ## What to report privately
