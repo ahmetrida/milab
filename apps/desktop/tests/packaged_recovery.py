@@ -14,6 +14,7 @@ import sqlite3
 import sys
 from tempfile import TemporaryDirectory
 from threading import Event, Thread
+from time import monotonic, sleep
 
 from localinferencelab.ollama import OLLAMA_HOST, OLLAMA_PORT
 from localinferencelab.presets import PRESETS
@@ -95,6 +96,37 @@ def start(app, cap=128):
     return app.call("start", review_id=review["review_id"])["id"]
 
 
+def check_write_failure(peer, app, path):
+    """Block both the trial and the final status in this disposable database."""
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript("""
+            CREATE TRIGGER reject_third BEFORE INSERT ON trials WHEN NEW.sequence = 3
+            BEGIN SELECT RAISE(ABORT, 'private-trial'); END;
+            CREATE TRIGGER reject_status BEFORE UPDATE OF status ON runs WHEN NEW.status = 'interrupted'
+            BEGIN SELECT RAISE(ABORT, 'private-status'); END;
+        """)
+    before = peer.calls.count("/api/generate")
+    key = start(app)
+    deadline = monotonic() + 15
+    while monotonic() < deadline:
+        state = app.call("activity")["run"]
+        if state.get("storage_pending"):
+            break
+        sleep(.1)
+    else:
+        raise TimeoutError("The failed status write was not reported.")
+    assert state["id"] == key and not state["owned"] and not state["finished"]
+    assert state["saved"] == 2 and state["completed"] == 1
+    assert "private-" not in state["error"]
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript("DROP TRIGGER reject_third; DROP TRIGGER reject_status;")
+    settled = app.call("activity")["run"]
+    assert settled["finished"] and settled["status"] == "interrupted" and settled["saved"] == 2
+    assert len(app.call("detail", id=key)["samples"]) == 2
+    assert peer.calls.count("/api/generate") == before + 3
+    print("A failed history write recovered its status without repeating a model request.", flush=True)
+
+
 def check(peer, profile):
     app = Session(profile)
     crash = False
@@ -121,6 +153,8 @@ def check(peer, profile):
             assert speed["left"]["median"] == 20
             assert speed["right"]["count"] == 0 and speed["right"]["median"] is None
         print("Synthetic normal and thinking-only streams were distinguished.", flush=True)
+        path, = Path(profile).rglob("history.sqlite3")
+        check_write_failure(peer, app, path)
 
         for abrupt in (False, True):
             peer.hold = peer.calls.count("/api/generate") + 3
@@ -163,9 +197,8 @@ def check(peer, profile):
         assert report["execution"]["not_attempted"] is None
         assert reopened.call("detail", id=first) == normal
         assert reopened.call("detail", id=limited) == short
-        assert reopened.call("history", query="", offset=0)["total"] == 4
+        assert reopened.call("history", query="", offset=0)["total"] == 5
         assert len(peer.calls) == count and "/api/pull" not in peer.calls
-    path, = Path(profile).rglob("history.sqlite3")
     with closing(sqlite3.connect(path)) as db:
         assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         assert not db.execute("SELECT 1 FROM trials WHERE sample LIKE '%private-%'").fetchone()

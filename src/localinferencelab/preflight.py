@@ -65,9 +65,26 @@ def check_output_path(path: Path, *, overwrite: bool, input_path: Path | None = 
             raise ValueError("Report already exists. Choose another path or pass --overwrite.")
 
 
+def _trial_bytes(trial_count: int) -> int:
+    # Allow for metadata plus each trial, including warm-ups and cold starts.
+    return 1024 * 1024 + 2048 * trial_count
+
+
+def check_history_space(path: Path, trial_count: int) -> None:
+    """Check the history volume. Space on the model drive can be different."""
+    required = _trial_bytes(trial_count)
+    try:
+        available = shutil.disk_usage(path.parent).free
+    except OSError as exc:
+        raise ValueError("Could not check free space for benchmark history. Check folder access and try again.") from exc
+    if available < required:
+        mib = (required + 1024**2 - 1) // 1024**2
+        raise ValueError(f"Insufficient free space for benchmark history. Leave {mib} MiB free on the drive "
+                         "with your local history, then review the benchmark again.")
+
+
 def check_export_space(path: Path, trial_count: int, *, include_output: bool) -> None:
-    # Reserve room for metadata, trial rows, and worst-case JSON escaping.
-    required = 1024 * 1024 + 2048 * trial_count
+    required = _trial_bytes(trial_count)
     if include_output:
         required += 6 * MAX_RESPONSE_TEXT_BYTES
     if shutil.disk_usage(path.parent).free < required:

@@ -10,7 +10,7 @@ from .comparison import compare_runs
 from .core import DEFAULT_REQUEST_TIMEOUT, DEFAULT_RUN_TIMEOUT, load_prompts, models, run
 from .history import History, default_history_path
 from .metrics import summarize
-from .preflight import check_export_space, check_output_path
+from .preflight import check_export_space, check_history_space, check_output_path
 from .presets import PRESETS
 from .reports import FORMATS, save_report, shareable_comparison, shareable_report
 
@@ -74,7 +74,7 @@ def _run_experiment(args, path: Path) -> int:
         raise ValueError("Repeats must be between 1 and 20")
     trial_count = len(prompts) * (repeats + 1 + args.cold_start)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    check_export_space(path, trial_count, include_output=False)
+    check_history_space(path, trial_count)
     if kind is not None:
         check_export_space(args.output, trial_count, include_output=args.include_output)
     report = run(

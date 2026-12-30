@@ -14,6 +14,7 @@ from .jobs import Jobs
 from .library import inventory, snapshot
 from .metrics import summarize
 from .planning import Review, review
+from .preflight import check_history_space
 from .progress import Progress
 from .reports import FORMATS, shareable_report, write_report
 from .saved import identifier, label, name, recorded_output_limit, run_ids
@@ -216,8 +217,10 @@ class Desktop:
         self.require_idle()
         if op == "review":
             self.pending = None
-            self.pending = review(args)
-            return self.pending.display
+            plan = review(args)
+            check_history_space(self.history.path, plan.display["total"])
+            self.pending = plan
+            return plan.display
         if op == "start":
             fields(args, "review_id")
             key = identifier(args["review_id"])

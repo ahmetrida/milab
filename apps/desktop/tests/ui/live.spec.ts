@@ -132,6 +132,31 @@ test('a short real run can be reviewed and copied without starting another job',
   await cap.fill('1')
   await button('Review benchmark').click()
   await expect(dialog).toContainText('short output limit')
+  // Simulate space lost after the review. The first start never reaches the worker.
+  await page.evaluate(() => {
+    const bridge = (
+      window as unknown as {
+        __TAURI_INTERNALS__: {
+          invoke: (command: string, params: { message?: { op: string } }) => Promise<unknown>
+        }
+      }
+    ).__TAURI_INTERNALS__
+    const invoke = bridge.invoke
+    bridge.invoke = async (command, params) => {
+      if (params.message?.op === 'start') {
+        bridge.invoke = invoke
+        throw { kind: 'application', message: 'Insufficient free space for benchmark history.' }
+      }
+      return invoke(command, params)
+    }
+  })
+  await dialog.getByRole('button', { name: 'Start benchmark' }).click()
+  await expect(dialog).not.toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('Insufficient free space')
+  await expect(cap).toHaveValue('1')
+  await expect(model).toHaveValue(tag!)
+  await button('Review benchmark').click()
+  await expect(dialog).toContainText('short output limit')
   await dialog.getByRole('button', { name: 'Start benchmark' }).click()
   await expect(button('Open results')).toBeVisible({ timeout: 160000 })
   await button('Open results').click()

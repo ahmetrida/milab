@@ -70,6 +70,14 @@ npm run test:ui
 
 These tests use a fresh local profile and the packaged engine. Only the native command transport and file picker are replaced. Set `$env:MERIDIAN_TEST_MODEL = "smollm2:135m"` in PowerShell before running them to exercise real inference if that model is installed. Omit the variable to skip live inference. The Linux desktop CI job also runs the compiled Tauri window with WebKitGTK under a private virtual display. It checks the worker, empty SQLite history, setup controls, navigation, second launch and offline report previews in a disposable profile. Windows and macOS compile the host and run native tests. Physical hardware, installers and assistive technology still need separate checks.
 
+## When history storage is low
+
+The desktop checks free space on the history drive at review and again before reserving a run. The estimate allows 1 MiB for metadata plus 2 KiB per planned trial, including warm-ups and cold starts. This check cannot reserve space or detect every quota. A refused start keeps the Lab draft. Restore space or folder access and review again.
+
+If a later write fails, Meridian stops the benchmark and counts only committed trials. If even the final status cannot be saved, the window shows **Benchmark stopped · status not saved** and pauses polling. Restore storage and choose **Check progress**. This retries the interruption record for that run only. It never repeats a generation request or replaces a terminal result from another session.
+
+If the worker already closed, the temporary notice is lost. After restoring storage, reopen history and allow the normal 45-second recovery period. If the drive is unreadable, keep the profile intact until access is restored. Do not delete the database or its companion files to make room.
+
 ## Recover saved trials
 
 1. Reopen Meridian. If the local worker stopped responding, choose **Reopen local history**. This starts offline. Review any operation that was in flight before trying it again.

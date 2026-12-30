@@ -39,7 +39,7 @@
         if (response.status === 404) { location.reload(); return; }
         if (!response.ok) throw new Error("Status unavailable");
         const update = await response.json();
-        if (update.finished) { location.reload(); return; }
+        if (update.finished || update.storage_pending) { location.reload(); return; }
         const text = update.saved + " of " + update.total + " trials saved." + (update.cancel_requested ? " Cancellation requested." : "");
         if (status.textContent !== text) status.textContent = text;
         progress.value = update.saved;

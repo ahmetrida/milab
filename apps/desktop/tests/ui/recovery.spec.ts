@@ -72,6 +72,65 @@ test('observes an expired run, reopens saved trials and prepares an independent 
   }
 })
 
+test('a stopped writer shows saved counts and waits for an explicit storage check', async ({ page }) => {
+  const profile = await mkdtemp(path.join(tmpdir(), 'meridian-history-'))
+  let session: Awaited<ReturnType<typeof launch>> | undefined
+  const fixture = (action: string) =>
+    execFileSync('python', [path.resolve('tests/recovery_profile.py'), action], { cwd: profile })
+  try {
+    fixture('seed')
+    await page.clock.install()
+    session = await launch(page, profile)
+    await page.getByRole('button', { name: /View progress/ }).click()
+    await expect(page.getByText('2 of 12 trials saved')).toBeVisible()
+    // The packaged worker test forces the actual write failure. Here overlay
+    // its pending state on an isolated progress reply to exercise the window.
+    await page.evaluate(() => {
+      const view = window as unknown as {
+        __TAURI_INTERNALS__: {
+          invoke: (command: string, params: { message?: { op: string } }) => Promise<unknown>
+        }
+        checks: number
+      }
+      const bridge = view.__TAURI_INTERNALS__
+      const invoke = bridge.invoke
+      view.checks = 0
+      bridge.invoke = async (command, params) => {
+        const reply = await invoke(command, params)
+        if (params.message?.op === 'activity' && ++view.checks === 1) {
+          const activity = reply as { run: Record<string, unknown> }
+          Object.assign(activity.run, {
+            storage_pending: true,
+            error: 'Free space or restore folder access, then check progress again.'
+          })
+        }
+        return reply
+      }
+    })
+    const check = page.getByRole('button', { name: 'Check progress', exact: true })
+    await expect(check).toBeVisible()
+    await expect(page.getByText('Benchmark stopped · status not saved')).toBeVisible()
+    await expect(page.getByText('2 of 12 trials saved')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Stop benchmark' })).toHaveCount(0)
+    await expect(page.getByText(/started in another session/)).toHaveCount(0)
+    fixture('expire')
+    await page.clock.fastForward(5000)
+    const checks = () => page.evaluate(() => (window as unknown as { checks: number }).checks)
+    expect(await checks()).toBe(1)
+    await check.click()
+    await expect(page.getByText('Benchmark interrupted', { exact: true })).toBeVisible()
+    await expect(check).toHaveCount(0)
+    expect(await checks()).toBe(2)
+    await page.getByRole('button', { name: 'Open results' }).click()
+    await expect(page.getByText('2 trials saved · 1 measured attempt · 1 warm-up')).toBeVisible()
+    expect(session.errors).toEqual([])
+    expect(session.network).toEqual([])
+  } finally {
+    await session?.close()
+    await rm(profile, { recursive: true, force: true })
+  }
+})
+
 test('a lost reply pauses the queue until an explicit offline handshake and retains the private draft', async ({
   page,
   session

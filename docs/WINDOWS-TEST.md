@@ -57,6 +57,10 @@ This completes the upgrade check. You can close Meridian without running any mod
 3. Close Meridian normally. Reopen the same **Meridian.exe** and stay disconnected. Select **Review saved trials** or go to **Benchmark Results**. Check the saved count, the cancelled status and the two earlier runs. Nothing should restart on its own. In **Comparison**, open the saved comparison and check both limits and the reference order.
 4. In PowerShell run `ollama list` again. Your models should still be present. No forced crash, reboot, uninstall or database edit is needed.
 
+## If storage runs low
+
+Keep your history folder intact. If a start is refused, restore free space or folder access and choose **Review benchmark** again. If you see **Benchmark stopped · status not saved**, restore storage and select **Check progress**. This checks the interruption record without repeating the benchmark. If you already closed the window, reopen the same test app and allow up to 45 seconds for recovery after the last update. There is no need to fill a drive or change permissions to test this.
+
 ## What to report privately
 
 Send the Windows version, Ollama version, public model tag, the three counts for each Exact Check, whether the comparison was withheld and whether the cancelled count survived reopening. If blocked, send the step number and the warning text with personal information removed. Avoid sharing your full desktop, database, reports, serial numbers or private model names.

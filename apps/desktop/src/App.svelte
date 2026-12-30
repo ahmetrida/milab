@@ -11,6 +11,7 @@
     Plug,
     Power,
     LoaderCircle,
+    CircleAlert,
     ChevronRight,
     ArrowLeft
   } from '@lucide/svelte'
@@ -349,9 +350,14 @@
         </div>{/if}
       {#if ui.jobs && ui.route !== 'work'}
         <button class="active-task" onclick={() => go('work', true)}>
-          <LoaderCircle class="spin" size={19} /><span>
-            {ui.jobs.model} · {ui.jobs.owned ? ui.jobs.label : 'Checking saved activity'}
-          </span><span class="link">
+          {#if ui.activity.run?.storage_pending}
+            <CircleAlert size={19} /><span>Benchmark stopped · status not saved</span>
+          {:else}
+            <LoaderCircle class="spin" size={19} /><span>
+              {ui.jobs.model} · {ui.jobs.owned ? ui.jobs.label : 'Checking saved activity'}
+            </span>
+          {/if}
+          <span class="link">
             View progress <ChevronRight size={17} />
           </span>
         </button>

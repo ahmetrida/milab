@@ -102,6 +102,7 @@ export interface Review extends Counts {
   settings: Settings
 }
 export interface Job {
+  storage_pending?: boolean
   id: string
   model: string | null
   label: string

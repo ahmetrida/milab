@@ -244,9 +244,12 @@ class History:
             return None
         return row[0]
 
-    def job_state(self, run_id: str) -> dict | None:
-        with self._connect(write=True) as db:
-            self._recover(db)
+    def job_state(self, run_id: str, *, recover: bool = True) -> dict | None:
+        # If the final commit failed, count durable trials without another
+        # attempted write on the exhausted volume.
+        with self._connect(write=recover) as db:
+            if recover:
+                self._recover(db)
             row = db.execute(
                 """SELECT status, error, cancel_requested, report, heartbeat,
                           (SELECT COUNT(*) FROM trials WHERE run_id = runs.id)
