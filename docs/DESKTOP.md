@@ -37,6 +37,10 @@ python apps/desktop/worker/smoke.py --model smollm2:135m --bank
 
 The run checks Exact Check V1, three redacted exports, cancellation of a longer job, reopening the profile and a blocked comparison with a different workload. The optional `--bank` pass makes 240 short requests to exercise all 120 prompts, with a two-token ceiling. It checks execution and storage only. It cannot establish response quality, a realistic output budget or device suitability.
 
+Add `--limits` to the real-model command to repeat Exact Check with a one-token budget. The check compares per-trial stop reasons with the measured answer counts, verifies the exclusion of unfinished answers and reopens both runs offline. The model decides whether any answers finish within the limit.
+
+On an isolated CI host **without Ollama**, `python apps/desktop/tests/packaged_recovery.py --isolated-host` binds a synthetic service exclusively on the worker’s loopback port. It exercises cancellation, thinking-only output and abrupt worker exit against the packaged binary. It waits through the full recovery timeout and uses only a disposable profile. If the port is occupied, leave the existing service alone and use a separate host.
+
 ## Build and run the desktop
 
 After packaging the worker, run these commands from the repository root. The same sequence works in PowerShell and a POSIX shell. Stop if a command fails.
@@ -64,6 +68,16 @@ npm run test:ui
 
 These tests use a fresh local profile and the packaged engine. Only the native command transport and file picker are replaced. Set `$env:MERIDIAN_TEST_MODEL = "smollm2:135m"` in PowerShell before running them to exercise real inference if that model is installed. Omit the variable to skip live inference. The Linux desktop CI job also runs the compiled Tauri window with WebKitGTK under a private virtual display. It checks the worker, empty SQLite history, setup controls, navigation, second launch and offline report previews in a disposable profile. Windows and macOS compile the host and run native tests. Physical hardware, installers and assistive technology still need separate checks.
 
+## Recover saved trials
+
+1. Reopen Meridian. If the local worker stopped responding, choose **Reopen local history**. This starts offline. Review any operation that was in flight before trying it again.
+2. Choose **View progress** for active work. A session can stop only its own requests. After eight seconds without a signal, Meridian shows **Waiting for an update**. If 45 seconds pass without a signal, it marks the operation interrupted at the next check. Ollama may still be working. Refresh the Model Library before retrying a transfer.
+3. Use **Review saved trials** on Overview or open the run in **Benchmark Results**. Counts include only saved attempts. For an interrupted run Meridian cannot tell whether an unrecorded request reached the model.
+4. To make a separate draft, expand **Prepare another run** and choose **Use settings in Lab**. Meridian checks the built-in workload version and prompts. A larger output limit is optional when an answer was cut off and the context permits it. Cold start stays off unless you opt in again. Custom prompt text must come from your current draft or original file.
+5. Reconnect when ready. Check the model and settings, then review before starting. A changed model requires a new selection. The earlier evidence remains available, including when different settings prevent a timing comparison.
+
+Closing the window asks before stopping owned work or discarding an unsaved custom draft. Choose **Keep working** to return. Closing does not shut down Ollama. Drafts live in the open window and cannot survive an application crash.
+
 ## Preview and save a report
 
 1. Open a finished run in **Benchmark Results** and choose **Export**. For comparisons, choose two to five runs and click **Compare selected**, or reopen a saved comparison. Then choose **Export comparison**. Both routes work with Ollama stopped.
@@ -87,7 +101,7 @@ The native host owns the process. The worker accepts one UTF-8 object per line o
 - `comparisons` and `open_comparison` read ordered selections offline. `save_comparison` and `rename` require valid, current sources or revisions. `review_delete` identifies the record and all affected comparisons. A confirmation expires after five minutes, is single-use, and is rejected if the reviewed links or names changed. `discard_delete` cancels it.
 - `estimate` counts requested trials without contacting a runtime. `review` validates a complete plan. `start` consumes its single-use review ID within five minutes. `discard` releases an unused plan. Custom prompts remain in process memory. The engine verifies the selected digest again before generation. The fixed provider accepts only the approved loopback routes. Requests are still subject to changes made outside Meridian, including changes to Ollama while a job is running.
 - `activity` reads committed progress. It distinguishes all saved trials from measured completions, normal answers, thinking-only output and truncation. Some counts overlap. `cancel` affects only the owned operation with that ID. `download` requires the exact allowed tag, manifest and explicit confirmation. It contacts the registry before requesting a pull. Ollama may retain layers or continue briefly after cancellation.
-- End of input signals shutdown. Only owned operations are signalled. If a process dies mid-run, committed trials remain available and the existing 45-second lease expiry marks stale work interrupted.
+- The native `draft` command carries one Boolean for the close warning. The host protects pending starts and writes during close and quit. End of input signals shutdown of owned operations. The supervisor never resends a request with an unknown outcome. After losing its child, only a new `hello` may start a worker. It clears pending approvals and the runtime connection.
 
 The input protocol accepts no filesystem paths, URLs, SQL or executable names. The renderer must never be given an unrestricted pipe, file or shell API. The worker does not itself authenticate its parent. Shipping requires verification of the complete app and the packaged worker on each operating system.
 

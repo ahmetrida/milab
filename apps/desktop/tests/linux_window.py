@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 import time
 
 from localinferencelab.history import History, utc_now
+from recovery_profile import seed
 
 ELEMENT = "element-6066-11e4-a52e-4f735466cecf"
 APP = (Path(__file__).resolve().parents[1] / "src-tauri/target/debug/meridian").resolve()
@@ -104,6 +105,18 @@ def check(home: Path):
         report = json.loads(text)
         assert report["status"] == "failed" and report["samples"] == []
         print("The native desktop previewed redacted HTML and JSON while disconnected.", flush=True)
+
+        interrupted = seed(history)
+        history.finish(interrupted, "interrupted", "Test session ended.")
+        click('[data-focus="nav-results"]')
+        click(f'.main-record[data-focus="result-{interrupted}"]')
+        click("details.retry summary")
+        click('[data-focus="prepare-retry"]')
+        assert "Exact Check" in send("GET", element('.modes button[aria-pressed="true"]') + "/text")
+        for field, expected in (("seed", "7"), ("temperature", "0.3"), ("output_tokens", "128")):
+            assert send("GET", element("#lab-" + field) + "/property/value") == expected
+        assert len(history.list()) == 2 and history.active_run_id() is None
+        print("The native window prepared a draft without starting or replacing a run.", flush=True)
     finally:
         try:
             if session:

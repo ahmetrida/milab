@@ -34,6 +34,8 @@
   import Landscape from './Landscape.svelte'
   import Origami from './Origami.svelte'
   let hardware = $derived(ui.device)
+  let previous = $derived(ui.activity.run)
+  let transfer = $derived(ui.activity.download)
   let candidates = $derived(optionsFor(ui.task))
   let candidate = $derived(candidates[0])
   let panel: HTMLElement
@@ -48,6 +50,56 @@
 </script>
 
 <div class="stack overview">
+  {#if !ui.jobs && previous && (previous.status === 'interrupted' || previous.status === 'cancelled') && previous.id === ui.records[0]?.run_id && ui.dismissedRun !== previous.id}
+    <section class="card group recovery">
+      <div class="split">
+        <h2>
+          {previous.status === 'interrupted'
+            ? 'Your last benchmark was interrupted'
+            : 'Your last benchmark was cancelled'}
+        </h2>
+        <button
+          class="icon"
+          aria-label="Dismiss benchmark notice"
+          onclick={() => (ui.dismissedRun = previous!.id)}
+        >
+          <X size={18} />
+        </button>
+      </div>
+      <p>
+        {previous.label} · {previous.saved} of {previous.total} trials saved, including warm-ups. Nothing restarts
+        automatically.
+      </p>
+      <div>
+        <button class="secondary" data-focus="recover-run" onclick={() => detail(previous!.id)}>
+          Review saved trials<ArrowRight size={17} />
+        </button>
+      </div>
+    </section>
+  {/if}
+  {#if !ui.jobs && transfer && (transfer.state === 'interrupted' || transfer.state === 'stopped') && ui.dismissedTransfer !== transfer.id}
+    <section class="card group recovery">
+      <div class="split">
+        <h2>Check the last model transfer</h2>
+        <button
+          class="icon"
+          aria-label="Dismiss transfer notice"
+          onclick={() => (ui.dismissedTransfer = transfer!.id)}
+        >
+          <X size={18} />
+        </button>
+      </div>
+      <p>
+        {transfer.model} · {transfer.error ||
+          'Ollama may have kept some layers. Check installed models before retrying.'}
+      </p>
+      <div>
+        <button class="secondary" onclick={() => browse(-1, transfer!.model)}>
+          Open Model Library<ArrowRight size={17} />
+        </button>
+      </div>
+    </section>
+  {/if}
   <Landscape />
   <div class="taskline" aria-label="Choose a task" role="group">
     {#each [0, 1, 2, 3, 4, 10, ...(ui.more ? [5, 6, 7, 8, 9] : [])] as i (i)}
@@ -259,6 +311,10 @@
 </div>
 
 <style>
+  .recovery {
+    border-inline-start: 4px solid var(--accent);
+    overflow-wrap: anywhere;
+  }
   .overview {
     container: home / inline-size;
   }

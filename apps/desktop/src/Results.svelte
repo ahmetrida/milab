@@ -6,6 +6,7 @@
   import { startCompare, rename, reviewDelete } from './history'
   import type { Result } from './contracts'
   import Pager from './Pager.svelte'
+  import Retry from './Retry.svelte'
   import Origami from './Origami.svelte'
   let { result: r }: { result: Result } = $props()
   let page = $state(0)
@@ -65,6 +66,14 @@
       <h3>{r.findings.completion}</h3>
       <p>{r.findings.score}</p>
       <p class="copy">{r.findings.limits}</p>
+      {#if r.status !== 'complete'}
+        <p class="small">
+          Recorded attempts {number(r.execution.attempted)} · Failed {number(r.execution.failed)} · Cancelled
+          {number(r.execution.cancelled)} · Unrecorded {number(r.execution.unrecorded)}
+          {#if r.status === 'interrupted'}<br />An interrupted request may have started before it could be
+            saved.{/if}
+        </p>
+      {/if}
     </div>
     <div class="stats">
       <div>
@@ -84,13 +93,14 @@
     </div>
     <div class="wrap">
       <button class="link" onclick={() => lesson(8)}>How grading works<ChevronRight size={16} /></button>
-      {#if byTag(r.model)?.local && byTag(r.model)?.digest === r.model_digest}<button
+      {#if r.status === 'complete' && byTag(r.model)?.local && byTag(r.model)?.digest === r.model_digest}<button
           class="link"
           onclick={() => labFor(r.model)}
         >
           <FlaskConical size={16} />New test with this model
         </button>{/if}
     </div>
+    {#key r.run_id}<Retry result={r} />{/key}
   </section>
   <section class="card stack">
     <div class="split">

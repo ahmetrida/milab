@@ -61,6 +61,9 @@ class EvidenceTests(unittest.TestCase):
         self.assertNotIn("0 correct across", full["score"])
         self.assertNotIn("limit", full["limits"])
         self.assertIn("visible answer", full["limits"])
+        self.assertIn("Exact Check requires", full["limits"])
+        self.assertEqual(exact_result("17 + 26 = 43", "43", "stop"), "incorrect")
+        self.assertNotIn("Exact Check requires", summarize(experiment(["correct"] * 9))["findings"]["limits"])
         empty = summarize(experiment([]))["findings"]
         self.assertIn("No measured requests finished", empty["limits"])
         self.assertIn("Inconclusive", empty["score"])
@@ -76,6 +79,8 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(e["scored"], 0)
         self.assertIsNone(e["accuracy"])
         self.assertEqual(e["status"], "inconclusive")
+        self.assertIn("Accuracy is unavailable", result["findings"]["limits"])
+        self.assertNotIn("Exact Check requires", result["findings"]["limits"])
         self.assertEqual(e["coverage"], 0)
         self.assertIsNotNone(result["median_elapsed_seconds"])
 

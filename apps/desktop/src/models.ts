@@ -1,5 +1,6 @@
 import { byTag, bytes, go, levels, tasks, ui, type DisplayModel, type Mode } from './store.svelte'
 import type { Model } from './contracts'
+import { presets, taskId } from './retry'
 
 export const official = (m: Model) => m.source || ''
 export const modelSize = (m: Model) => bytes(m.size)
@@ -14,6 +15,7 @@ export function optionsFor(index: number) {
 export function labFor(tag: string, task = -1) {
   const model = byTag(tag)
   ui.lab.model = tag
+  ui.lab.requireSelection = false
   ui.lab.digest = model?.digest || ''
   if (task >= 0) {
     ui.lab.task = task
@@ -23,15 +25,8 @@ export function labFor(tag: string, task = -1) {
   go('lab')
 }
 export function workloadId(mode = ui.lab.mode) {
-  if (mode === 'task')
-    return (
-      'task-' +
-      tasks[ui.lab.task].toLowerCase().replaceAll(' ', '-') +
-      '-' +
-      levels[ui.lab.level].toLowerCase() +
-      '-v1'
-    )
-  return { quick: 'quick-check-v1', exact: 'exact-check-v1', full: 'complete-v1', custom: null }[mode]
+  if (mode === 'task') return taskId(tasks[ui.lab.task], levels[ui.lab.level])
+  return mode === 'custom' ? null : presets[mode]
 }
 export const workload = () => ui.workloads.find((p) => p.id === workloadId())
 export function selectMode(mode: Mode) {
