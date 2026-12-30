@@ -159,6 +159,12 @@ test('a short real run can be reviewed and copied without starting another job',
   await page.getByRole('button', { name: /^JSON/ }).click()
   const report = JSON.parse((await page.locator('pre.report-text').textContent())!)
   expect(report.output_token_limit).toBe(1)
+  for (const trial of report.samples) {
+    if (trial.output_tokens === 1) {
+      expect(trial.generation_tokens_per_second).toBeNull()
+      expect(report.generation_rate_note).toContain('at least two generated tokens')
+    }
+  }
   expect(report.answers.truncated).toBe(reached)
   expect(report.evaluation_summary.scored).toBeLessThanOrEqual(9 - reached)
   expect(session.network).toEqual([])

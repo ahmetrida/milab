@@ -83,9 +83,11 @@ class Fixture(BaseHTTPRequestHandler):
                 pass
             peer.closed.set()
         elif body["options"]["num_predict"] == 1:
-            self.reply(done=True, thinking="private-thinking", response="", done_reason="length", eval_count=1)
+            self.reply(done=True, thinking="private-thinking", response="", done_reason="length",
+                       eval_count=1, eval_duration=1000)
         else:
-            self.reply(done=True, response=ANSWERS[body["prompt"]], done_reason="stop", eval_count=2)
+            self.reply(done=True, response=ANSWERS[body["prompt"]], done_reason="stop",
+                       eval_count=2, eval_duration=100_000_000)
 
 
 def start(app, cap=128):
@@ -110,7 +112,14 @@ def check(peer, profile):
         assert short["answers"]["truncated"] == short["answers"]["thinking_only"] == 9
         assert short["evaluation_summary"]["accuracy"] is None
         assert short["evaluation_summary"]["scored"] == 0
-        assert app.call("compare", ids=[first, limited])["pairs"][0]["delta_blockers"]
+        assert all(s["generation_ns"] == 1000 and s["generation_tokens_per_second"] is None
+                   for s in short["samples"])
+        pair = app.call("compare", ids=[first, limited])["pairs"][0]
+        assert pair["delta_blockers"] and len(pair["prompts"]) == 3
+        for prompt in pair["prompts"]:
+            speed = prompt["metrics"]["generation_tokens_per_second"]
+            assert speed["left"]["median"] == 20
+            assert speed["right"]["count"] == 0 and speed["right"]["median"] is None
         print("Synthetic normal and thinking-only streams were distinguished.", flush=True)
 
         for abrupt in (False, True):

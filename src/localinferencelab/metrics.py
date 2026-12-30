@@ -6,12 +6,37 @@ import statistics
 from .evidence import INTERPRETATION_VERSION, accuracy, answer_counts, describe, has_exact_key, interpret, is_measured
 
 NANOSECONDS = 1_000_000_000
+GENERATION_RATE_REQUIREMENT = "Generation speed needs at least two generated tokens"
+GENERATION_RATE_NOTE = GENERATION_RATE_REQUIREMENT + ". A single token has no interval between tokens."
 
 
 def phase_rate(tokens: int | None, duration_ns: int | None) -> float | None:
     if type(tokens) is not int or type(duration_ns) is not int or tokens <= 0 or duration_ns <= 0:
         return None
     return tokens * NANOSECONDS / duration_ns
+
+
+def supports_generation_rate(tokens: object) -> bool:
+    return type(tokens) is int and tokens >= 2
+
+
+def generation_rate(tokens: int | None, duration_ns: int | None) -> float | None:
+    # A runtime can report a tiny positive eval_duration for the first token
+    # alone. Keep that duration, but don't infer a decoding rate from it.
+    return phase_rate(tokens, duration_ns) if supports_generation_rate(tokens) else None
+
+
+def guard_generation_rates(samples: list[dict]) -> dict:
+    """Apply the current rule to *copies* of historical trials for display and export."""
+    withheld = False
+    for row in samples:
+        count = row.get("output_tokens")
+        if not supports_generation_rate(count) and (
+            (type(count) is int and count == 1) or "generation_tokens_per_second" in row
+        ):
+            row["generation_tokens_per_second"] = None
+            withheld = True
+    return {"generation_rate_note": GENERATION_RATE_NOTE} if withheld else {}
 
 
 def _times(samples: list[dict]) -> list[float]:
@@ -55,12 +80,13 @@ def _plan(report: dict) -> int | None:
     return None
 
 
-def summarize(report: dict) -> dict:
+def summarize(report: dict, *, legacy_rates: bool = False) -> dict:
     """A missing clock never changes whether a request completed or was gradeable."""
     valid = report.get("model_identity") != "changed"
     planned = _plan(report)
     keyed = has_exact_key(report) and planned is not None
     samples = [interpret(s, keyed=keyed, valid=valid) for s in report["samples"]]
+    rate_info = {} if legacy_rates else guard_generation_rates(samples)
     measured = [s for s in samples if is_measured(s)]
     completed = [s for s in measured if s.get("status", "complete") == "complete"]
     counts = Counter(s.get("status", "complete") for s in measured)
@@ -78,7 +104,7 @@ def summarize(report: dict) -> dict:
     }
     evaluation = accuracy(completed, planned, flags) if keyed and valid else None
     return {
-        **report, "samples": samples, "interpretation_version": INTERPRETATION_VERSION,
+        **report, **rate_info, "samples": samples, "interpretation_version": INTERPRETATION_VERSION,
         "execution": execution, "answers": flags,
         "verified_unloaded_trials": len(cold),
         "unloaded_median_elapsed_seconds": statistics.median(cold) if cold else None,

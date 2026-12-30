@@ -6,7 +6,7 @@ import io
 import json
 
 from . import reports
-from .comparison import COMPARISON_VERSION, MIN_PAIRS
+from .comparison import LEGACY_COMPARISON_VERSION, LEGACY_RATE_NOTE, MIN_PAIRS, SUPPORTED_METHODS
 from .saved import label
 
 SCHEMA = "meridian-comparison-v1"
@@ -58,6 +58,9 @@ def _run(slot: str, side: dict, summary: dict) -> dict:
 def _project(comparison: dict) -> dict:
     """Consume only a fresh Desktop.compare result, never a renderer-supplied report."""
     runs, pairs = [], []
+    method = comparison["pairs"][0]["method_version"]
+    if method not in SUPPORTED_METHODS or any(pair["method_version"] != method for pair in comparison["pairs"]):
+        raise ValueError("The runs must use one supported comparison method.")
     for index, raw in enumerate(comparison["pairs"], start=2):
         pair = reports.shareable_comparison(raw, include_run_id=False)
         if not runs:
@@ -84,7 +87,7 @@ def _project(comparison: dict) -> dict:
             "delta_blockers": pair["delta_blockers"], "prompts": prompts,
         })
     return {
-        "schema_version": SCHEMA, "redaction_version": REDACTION, "method_version": COMPARISON_VERSION,
+        "schema_version": SCHEMA, "redaction_version": REDACTION, "method_version": method,
         "direction": DIRECTION, "method": METHOD, "privacy": PRIVACY,
         "limits": comparison["pairs"][0]["limits"], "runs": runs, "pairs": pairs,
     }
@@ -142,7 +145,7 @@ def _csv(report: dict) -> str:
         "method", "limits", "privacy",
     ))
     for pair, candidate in zip(report["pairs"], report["runs"][1:], strict=True):
-        prefix = (SCHEMA, REDACTION, COMPARISON_VERSION, DIRECTION, pair["reference"], pair["candidate"])
+        prefix = (SCHEMA, REDACTION, report["method_version"], DIRECTION, pair["reference"], pair["candidate"])
         context = [pair["summary"], " | ".join(pair["delta_blockers"]), " | ".join(pair["condition_differences"])]
         for run in (report["runs"][0], candidate):
             context.extend((run["status"], run["workload"], _conditions(run), _findings(run)))
@@ -197,14 +200,17 @@ def _table(pair: dict) -> str:
 
 
 def _html(report: dict) -> str:
+    warning = ""
+    if report["method_version"] == LEGACY_COMPARISON_VERSION:
+        warning = f"<p><strong>{LEGACY_RATE_NOTE}</strong></p>"
     body = [f'<div class="lead"><p><strong>{len(report["runs"])} runs · {DIRECTION}</strong></p>'
-            f'<p>{METHOD}</p></div><p>{PRIVACY}</p><h2>Run conditions and answer evidence</h2>']
+            f'<p>{METHOD}</p>{warning}</div><p>{PRIVACY}</p><h2>Run conditions and answer evidence</h2>']
     for run in report["runs"]:
         body.append(
             f'<h3>{escape(run["slot"])} · {escape(run["workload"])} · {escape(run["status"])}</h3>'
             f'<p>{escape(_findings(run))}</p><p>{escape(_conditions(run))}</p>'
         )
-    body.append("<h2>Paired measurements</h2><p>The medians include all observed values. Only eligible "
+    body.append("<h2>Paired measurements</h2><p>The medians include all usable observations. Only eligible "
                 "pairs contribute to differences. Prompt numbers start at one.</p>")
     for pair in report["pairs"]:
         body.append(f'<h3>{escape(pair["candidate"])} compared with Reference</h3><p>{escape(pair["summary"])}</p>')
@@ -217,7 +223,7 @@ def _html(report: dict) -> str:
             body.append(_table(pair))
     body.append("<h2>Measurement limits</h2><ul>")
     body.extend(f"<li>{escape(text)}</li>" for text in report["limits"])
-    body.append(f"</ul><p>{COMPARISON_VERSION} · {SCHEMA} · {REDACTION}</p>")
+    body.append(f'</ul><p>{report["method_version"]} · {SCHEMA} · {REDACTION}</p>')
     return reports.report_page("Comparison report", "".join(body))
 
 

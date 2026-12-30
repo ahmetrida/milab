@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import tempfile
 
+from localinferencelab.comparison import COMPARISON_VERSION, LEGACY_COMPARISON_VERSION
 from localinferencelab.evidence import OBSERVATION_VERSION
 from localinferencelab.history import History, default_history_path, utc_now
 from localinferencelab.presets import PRESETS
@@ -30,6 +31,9 @@ def exact_checks(store: History) -> list[str]:
                 store.add_trial(key, 1 + 4 * prompt + repeat, {
                     "prompt_index": prompt, "repeat": repeat, "warmup": repeat == 0,
                     "status": "complete", "has_answer": True, "elapsed_ns": 10_000_000 * (repeat + 1),
+                    "output_tokens": 8 if cap == 128 else 1,
+                    "generation_ns": 8_000_000 if cap == 128 else 1000,
+                    "generation_tokens_per_second": 1000 if cap == 128 else 1_000_000,
                     "done_reason": "stop" if cap == 128 else "length",
                     "exact_result": "incorrect" if cap == 128 else "truncated",
                 })
@@ -38,7 +42,16 @@ def exact_checks(store: History) -> list[str]:
     return ids
 
 
-def create(*, limits=False) -> None:
+def legacy_comparison(store: History, ids: list[str]) -> str:
+    """Recreate the earlier method marker in a test-owned sidecar only."""
+    with store.saved(create=True, edit=True) as records:
+        saved = records.save(ids, "Earlier limits", COMPARISON_VERSION)
+        records.db.execute("UPDATE saved.comparisons SET method = ? WHERE id = ?",
+                           (LEGACY_COMPARISON_VERSION, saved["id"]))
+        return saved["id"]
+
+
+def create(*, limits=False, legacy=False) -> None:
     root = Path.cwd().resolve()
     if (root.parent != Path(tempfile.gettempdir()).resolve() or not root.name.startswith("meridian-history-")
             or any(root.iterdir())):
@@ -49,8 +62,10 @@ def create(*, limits=False) -> None:
     if not path.resolve().is_relative_to(root):
         raise RuntimeError("Refusing to write outside the test profile.")
     store = History(path)
-    if limits:
-        exact_checks(store)
+    if limits or legacy:
+        ids = exact_checks(store)
+        if legacy:
+            legacy_comparison(store, ids)
         return
     for _ in range(5):
         key = store.start({"model": "unavailable:local", "created_at": utc_now(), "prompt_count": 1,
@@ -59,4 +74,4 @@ def create(*, limits=False) -> None:
 
 
 if __name__ == "__main__":
-    create(limits=sys.argv[1:] == ["--limits"])
+    create(limits=sys.argv[1:] == ["--limits"], legacy=sys.argv[1:] == ["--legacy"])

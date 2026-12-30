@@ -16,7 +16,7 @@ from threading import Event
 
 from .evidence import OBSERVATION_VERSION
 from .history import History, HistoryUnavailable, utc_now
-from .metrics import phase_rate, summarize
+from .metrics import generation_rate, phase_rate, summarize
 from .ollama import (
     DEFAULT_REQUEST_TIMEOUT, RunCancelled, generate, installed_models, is_resident,
     local_capabilities, request, runtime_observation,
@@ -241,7 +241,7 @@ def run(
                             sample,
                             status="complete",
                             prompt_tokens_per_second=phase_rate(sample["prompt_tokens"], sample["prompt_eval_ns"]),
-                            generation_tokens_per_second=phase_rate(sample["output_tokens"], sample["generation_ns"]),
+                            generation_tokens_per_second=generation_rate(sample["output_tokens"], sample["generation_ns"]),
                         )
                         if include_output:
                             retained_bytes += len(trial["response"].encode("utf-8"))

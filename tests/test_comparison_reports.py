@@ -7,7 +7,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from localinferencelab.comparison import COMPARISON_VERSION
+from localinferencelab.comparison import COMPARISON_VERSION, LEGACY_COMPARISON_VERSION, LEGACY_RATE_NOTE
+from localinferencelab.comparison_reports import comparison_report
+from localinferencelab.metrics import GENERATION_RATE_NOTE
 from localinferencelab.desktop import Desktop
 from localinferencelab.history import History, utc_now
 from localinferencelab.presets import PRESETS
@@ -22,7 +24,7 @@ class ComparisonReportTests(unittest.TestCase):
         self.app = Desktop(self.store)
         self.addCleanup(self.app.close)
 
-    def record(self, times=(4, 10, 7), *, state="complete", short=None, **changes):
+    def record(self, times=(4, 10, 7), *, state="complete", short=None, trial=None, **changes):
         run = {
             "created_at": utc_now(), "model": "secret-model", "model_digest": "secret-digest",
             "model_identity": "matched_at_start_and_end",
@@ -41,6 +43,7 @@ class ComparisonReportTests(unittest.TestCase):
                 "output_tokens": 10, "done_reason": "length" if short == repeat else "stop",
                 "has_answer": True, "response": "secret-answer", "prompt": "secret-prompt",
                 "error": "secret-error", "thinking": "secret-thinking",
+                **(trial or {}),
             })
         if state != "running":
             self.store.finish(key, state, "secret-failure" if state != "complete" else None)
@@ -49,6 +52,47 @@ class ComparisonReportTests(unittest.TestCase):
     def export(self, ids, kind="json", **overrides):
         args = {"ids": ids, "method": COMPARISON_VERSION, "format": kind, **overrides}
         return self.app.execute("export_comparison", args)["content"]
+
+    def test_reopen_and_export_a_v2_comparison_then_save_v3_separately(self):
+        trial = {"output_tokens": 1, "generation_ns": 1000, "generation_tokens_per_second": 1_000_000}
+        ids = [self.record(trial=trial) for _ in range(3)]
+        original = [self.store.get(key) for key in ids]
+        with self.store.saved(create=True, edit=True) as records:
+            saved = records.save(ids, "Older results", COMPARISON_VERSION)
+            records.db.execute("UPDATE saved.comparisons SET method = ? WHERE id = ?",
+                               (LEGACY_COMPARISON_VERSION, saved["id"]))
+        old = self.app.execute("open_comparison", {"id": saved["id"]})
+        self.assertEqual(old["saved"], {**saved, "method": LEGACY_COMPARISON_VERSION})
+        self.assertEqual(old["comparison"]["legacy_notice"], LEGACY_RATE_NOTE)
+        self.assertIsNone(self.app.execute("detail", {"id": ids[0]})["samples"][0]["generation_tokens_per_second"])
+        for method, note, speed in [(LEGACY_COMPARISON_VERSION, LEGACY_RATE_NOTE, 1_000_000),
+                                    (COMPARISON_VERSION, GENERATION_RATE_NOTE, None)]:
+            report = json.loads(self.export(ids, method=method))
+            self.assertEqual(report["method_version"], method)
+            self.assertIn(note, report["limits"])
+            for pair in report["pairs"]:
+                rate = pair["prompts"][0]["metrics"]["generation_tokens_per_second"]
+                self.assertEqual(rate["left"]["median"], speed)
+                self.assertEqual(rate["right"]["median"], speed)
+                self.assertEqual(rate["paired_measurements"], 3 if speed else 0)
+            csv_rows = list(csv.DictReader(io.StringIO(self.export(ids, "csv", method=method))))
+            self.assertTrue(all(r["method_version"] == method and note in r["limits"] for r in csv_rows))
+            rates = [r["candidate_median"] for r in csv_rows if r["metric"] == "generation_tokens_per_second"]
+            self.assertEqual(rates, [str(speed or "")] * 2)
+            html = self.export(ids, "html", method=method)
+            self.assertIn(method, html)
+            self.assertIn(note, html)
+            self.assertEqual("1e+06 tokens/s" in html, bool(speed))
+        with self.assertRaisesRegex(ValueError, "Review"):
+            self.app.execute("save_comparison", {"ids": ids, "title": "Invalid", "method": LEGACY_COMPARISON_VERSION})
+        new = self.app.execute("save_comparison", {"ids": ids, "title": "Current", "method": COMPARISON_VERSION})
+        self.assertNotEqual(new["id"], saved["id"])
+        self.assertEqual(self.app.execute("open_comparison", {"id": saved["id"]}), old)
+        self.assertEqual([self.store.get(key) for key in ids], original)
+        mixed = self.app.compare(ids)
+        mixed["pairs"][1] = old["comparison"]["pairs"][1]
+        with self.assertRaisesRegex(ValueError, "one supported comparison method"):
+            comparison_report(mixed, "json")
 
     def test_reference_order_and_median_of_paired_differences_in_every_format(self):
         # Paired differences 10, -5, 1 have median 1. The observed medians differ by 1

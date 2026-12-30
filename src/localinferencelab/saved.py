@@ -11,7 +11,7 @@ import sqlite3
 import unicodedata
 from uuid import uuid4
 
-from .comparison import COMPARISON_VERSION
+from .comparison import COMPARISON_VERSION, SUPPORTED_METHODS
 from .storage import ensure_database, utc_now
 from .workloads import lookup
 
@@ -172,7 +172,7 @@ class Saved:
         if [slot[0] for slot in slots] != list(range(len(slots))):
             raise ValueError(INVALID)
         problem = None
-        if row[2] != COMPARISON_VERSION:
+        if row[2] not in SUPPORTED_METHODS:
             problem = "This comparison used a different method. Its original results cannot be recalculated here."
         elif any(not status or status == "running" for _, _, status in slots):
             problem = "A source run is missing or unfinished. The saved order is preserved."

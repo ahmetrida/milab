@@ -99,7 +99,13 @@ History and comparison slots show each recorded output limit. A missing or confl
 
 Comparison JSON uses `meridian-comparison-v1` with ordered runs, per-reference pairs, method and redaction versions. It uses zero-based prompt indices. HTML and comparison CSV display one-based prompt numbers. CSV includes units and one row per prompt and metric, or a summary row when a pair has no aligned measurements. Single-run CSV keeps the original zero-based index and has one row per trial. None of these reports is a restorable history backup.
 
-Choosing export during a linked deletion cancels the pending confirmation. A subsequent deletion requires a new review. Earlier comparison methods and missing sources remain unavailable for export.
+Choosing export during a linked deletion cancels the pending confirmation. A subsequent deletion requires a new review. Missing sources and unsupported methods remain unavailable for export.
+
+### Single-token responses and earlier comparisons
+
+The runtime can report a tiny positive generation time for a single token. A single token has no interval between tokens. Meridian keeps the count and duration but leaves **Generation speed** blank in CSV, null in JSON and unavailable in the app and HTML. This depends on the number actually generated, even when the requested limit is higher. The stop reason and answer evidence still determine scoring. Prompt speed, elapsed time and time to first answer are independent measurements.
+
+Current comparisons use `paired-observed-v3`. Both observed medians and paired generation speeds require at least two generated tokens per trial. Open a saved `paired-observed-v2` comparison to see its earlier calculations and a warning about one-token speeds. Exports keep the displayed method. Choose **Compare with current method** to recalculate offline in the same order. **Save comparison** creates a separate entry. The old selection, its name and all source trials stay intact.
 
 ## Session contract
 

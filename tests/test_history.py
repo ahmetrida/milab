@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from localinferencelab.core import run
 from localinferencelab.history import History
-from localinferencelab.metrics import phase_rate, summarize
+from localinferencelab.metrics import generation_rate, phase_rate, summarize
 from localinferencelab.presets import PRESETS
 
 MODEL = {"models": [{"name": "local", "digest": "fixture"}]}
@@ -54,6 +54,27 @@ class HistoryTests(unittest.TestCase):
             History(self.path)
         with closing(sqlite3.connect(self.path)) as db, db:
             self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 99)
+
+    @patch("localinferencelab.core.available_ram_bytes", return_value=None)
+    @patch("localinferencelab.core.generate")
+    @patch("localinferencelab.core.request")
+    def test_one_generated_token_keeps_runtime_counters_and_first_answer(self, request, generate, _memory):
+        request.side_effect = [MODEL, {"version": "fixture"}, MODEL]
+        generate.return_value = {**SAMPLE, "prompt_tokens": 1, "output_tokens": 1, "generation_ns": 1000,
+                                 "first_answer_ns": 100_000_000, "has_answer": True, "done_reason": "stop"}
+        result = run("local", ["input"], "hash", 1, 128, history=self.store)
+        raw = self.store.get(result["run_id"])
+        self.assertEqual(len(raw["samples"]), 2)
+        for sample in raw["samples"]:
+            self.assertIsNone(sample["generation_tokens_per_second"])
+            self.assertEqual((sample["output_tokens"], sample["generation_ns"]), (1, 1000))
+            self.assertEqual(sample["first_answer_ns"], 100_000_000)
+            self.assertGreater(sample["prompt_tokens_per_second"], 0)
+        self.assertEqual(result["median_elapsed_seconds"], 0.2)
+        self.assertEqual(generation_rate(2, 100_000_000), 20)
+        for count in (1, 0, True, 2.0, None, -1):
+            self.assertIsNone(generation_rate(count, 1000))
+        self.assertIsNone(generation_rate(2, 0))
 
     @patch("localinferencelab.core.available_ram_bytes", return_value=None)
     @patch("localinferencelab.core.generate")

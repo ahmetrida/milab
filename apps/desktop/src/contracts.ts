@@ -196,9 +196,10 @@ export interface Trial {
   prompt_tokens?: number
   load_ns?: number
   prompt_tokens_per_second?: number
-  generation_tokens_per_second?: number
+  generation_tokens_per_second?: number | null
 }
 export interface Summary extends Entry {
+  generation_rate_note?: string
   verified_workload: boolean
   observe_runtime: boolean | null
   request_timeout_seconds?: number
@@ -276,6 +277,7 @@ interface Metric {
   excluded_pairs: Record<string, number>
 }
 export interface Comparison {
+  legacy_notice: string | null
   runs: Summary[]
   pairs: {
     method_version: string

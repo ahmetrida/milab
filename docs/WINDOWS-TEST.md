@@ -26,6 +26,16 @@ Use **smollm2:135m** if listed. Otherwise **qwen3:4b** works for this check and 
 4. Compare all 64 characters with the expected hash. Capitalization does not matter. If you see a different hash or cannot verify the source, stop. A matching hash checks the downloaded bytes. It does not establish publisher identity or guarantee safety.
 5. Right-click the ZIP, choose **Extract All** and use a new, empty local folder. Keep the whole folder together, including **resources**. Open **Meridian.exe** in the extracted folder. If Windows warns or blocks it, stop and report the warning text. Keep SmartScreen, antivirus and other protections enabled. If WebView2 is missing, report the message before installing anything.
 
+### Optional offline check after an upgrade
+
+If you already saved a comparison of the two limits, close the previous test window, verify the new download as above and open the new **Windows test build**. Stay disconnected.
+
+1. Choose **Comparison** and open your saved comparison. Check the original reference and output limits.
+2. If an earlier-method warning appears, choose **Compare with current method**. The app uses your saved trials. You can save the updated comparison under a separate name.
+3. Under **Measurement**, select **Generation speed**. For a run that generated only one token per request, expect a dash in place of each speed. Check that **Elapsed time** still shows the recorded times. Different limits still prevent paired differences.
+
+This completes the upgrade check. You can close Meridian without running any models. The following steps are for a fresh test.
+
 ## 3. Connect only when ready
 
 1. Look for **Windows test build** and **Overview**. Stop if the label is missing or if you see history from the ordinary application. A newer validation build can read earlier test records. Close the older test window first. To check a saved comparison, stay disconnected and open **Comparison**. You can check previous results without running either test again.

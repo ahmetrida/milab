@@ -9,6 +9,7 @@
   let busy = $state(false),
     error = $state('')
   let comparison = $derived(ui.comparison)
+  let rateNote = $derived(comparison?.runs.find((run) => run.generation_rate_note)?.generation_rate_note)
   function remove(i: number) {
     ui.selected.splice(i, 1)
     clearComparison()
@@ -24,9 +25,12 @@
     busy = true
     error = ''
     const ids = ui.selected.map((row) => row.run_id)
+    const savedId = ui.group?.id
     try {
       const compared = await call('compare', { ids })
-      if (ui.selected.map((row) => row.run_id).join() === ids.join()) ui.comparison = compared
+      if (ui.group?.id !== savedId || ui.selected.map((row) => row.run_id).join() !== ids.join()) return
+      if (ui.group && ui.group.method !== compared.pairs[0].method_version) ui.group = null
+      ui.comparison = compared
     } catch (e) {
       error = message(e)
     } finally {
@@ -92,11 +96,16 @@
       {/each}
     {/if}
   </div>
+  {#if comparison?.legacy_notice}
+    <p class="callout warn" role="status">
+      {comparison.legacy_notice} Your saved comparison stays unchanged.
+    </p>
+  {/if}
   <div class="split">
     <button class="link" onclick={() => lesson(6)}>Why repeats matter</button>
     <button class="primary" disabled={ui.selected.length < 2 || busy} onclick={compare}>
-      {#if busy}<LoaderCircle class="spin" size={17} />{:else}<ArrowLeftRight size={17} />{/if}Compare
-      selected
+      {#if busy}<LoaderCircle class="spin" size={17} />{:else}<ArrowLeftRight size={17} />{/if}
+      {comparison?.legacy_notice ? 'Compare with current method' : 'Compare selected'}
     </button>
   </div>
   {#if error}<p class="callout error" role="alert">{error}</p>{/if}
@@ -150,6 +159,9 @@
         {#each Object.entries(metricName) as [field, label]}<option value={field}>{label}</option>{/each}
       </select>
     </label>
+    {#if ui.compareMetric === 'generation_tokens_per_second' && !comparison.legacy_notice && rateNote}
+      <p class="small" role="status">{rateNote} A dash means the speed is unavailable.</p>
+    {/if}
     <p class="small">
       Each difference is the median of matched repeats, comparison minus reference. Observed medians can
       include other repeats. A negative time difference means a shorter wait.

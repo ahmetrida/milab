@@ -219,6 +219,7 @@
         First output may include thinking. First answer requires visible text. These are stream
         observations, and frames can contain several tokens. A dash means the measurement is unavailable.
       </p>
+      {#if r.generation_rate_note}<p class="small">{r.generation_rate_note}</p>{/if}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users must be able to scroll wide evidence tables.) -->
       <div class="tablebox" role="region" aria-label="Trial evidence" tabindex="0">
         <table>
