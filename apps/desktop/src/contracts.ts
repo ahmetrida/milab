@@ -285,6 +285,7 @@ export interface Comparison {
   }[]
 }
 interface Startup {
+  windows_validation?: boolean
   library: Library
   activity: Activity
   workloads: Workload[]

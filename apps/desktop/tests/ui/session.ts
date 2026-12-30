@@ -13,7 +13,7 @@ import { once } from 'node:events'
  * Only the native message transport is replaced in this isolated test page.
  * The Rust supervisor and native file dialogs have their own tests.
  */
-export async function launch(page: Page, profile: string) {
+export async function launch(page: Page, profile: string, windowsValidation = false) {
   const folder = path.resolve('dist')
   const executable = path.resolve(
     'src-tauri/resources/worker/meridian-worker' + (process.platform === 'win32' ? '.exe' : '')
@@ -78,6 +78,8 @@ export async function launch(page: Page, profile: string) {
       reports.push({ format: String(params.format), content })
       return true
     }
+    if (windowsValidation && 'op' in request && request.op === 'hello')
+      return { ...packet.result, windows_validation: true }
     return packet.result
   })
   await page.addInitScript(() => {

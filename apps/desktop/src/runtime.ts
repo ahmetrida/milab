@@ -163,6 +163,7 @@ export async function initialize() {
   ui.problem = ''
   try {
     const startup = await call('hello', {})
+    ui.windowsValidation = startup.windows_validation === true
     updateLibrary(startup.library)
     ui.workloads = startup.workloads
     ui.guideOS = primaryOS()

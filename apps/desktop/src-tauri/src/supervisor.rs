@@ -63,6 +63,16 @@ fn verified_command(root: &Path) -> Result<Command, Failure> {
     {
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x08000000); // CREATE_NO_WINDOW
+        #[cfg(feature = "windows-validation")]
+        {
+            let base = env::var_os("LOCALAPPDATA")
+                .map(PathBuf::from)
+                .unwrap_or_default();
+            let isolated = crate::validation::profile(&base).map_err(|_| {
+                Failure::new(Kind::File, "The Windows test profile is unavailable. Check local folder access and free space.")
+            })?;
+            command.env("LOCALAPPDATA", isolated);
+        }
         if let Some(root) = env::var_os("SystemRoot") {
             command.env("PATH", PathBuf::from(root).join("System32"));
         }

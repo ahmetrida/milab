@@ -1,5 +1,6 @@
 """Build with the current target's locked Python toolchain, without a shell."""
 
+from importlib.metadata import distribution
 from pathlib import Path
 import shutil
 import subprocess
@@ -21,10 +22,17 @@ def build() -> None:
     with tempfile.TemporaryDirectory(prefix="meridian-build-") as folder:
         stage = Path(folder)
         sources = ROOT / "src" / "localinferencelab"
+        # A full editable installation record includes the build machine's local
+        # path. The engine only needs the distribution version at runtime.
+        dist = distribution("local-inference-lab")
+        metadata, = (item for item in dist.files if item.name == "METADATA"
+                     and item.parent.name.endswith(".dist-info"))
         subprocess.run([
             sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--noupx",
             "--name", "meridian-worker", "--paths", str(ROOT / "src"),
-            "--copy-metadata", "local-inference-lab", "--exclude-module", "tkinter",
+            "--add-data", f"{dist.locate_file(metadata)}:{metadata.parent.name}",
+            "--add-data", f"{ROOT / 'LICENSE'}:{metadata.parent.name}/licenses",
+            "--exclude-module", "tkinter",
             "--exclude-module", "localinferencelab.workspace",
             "--add-data", str(sources / "tasks-v1.json") + ":localinferencelab",
             "--add-data", str(sources / "models-v1.json") + ":localinferencelab",

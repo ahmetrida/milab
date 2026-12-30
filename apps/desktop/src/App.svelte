@@ -153,7 +153,11 @@
 </script>
 
 <svelte:window onkeydown={keyboard} />
-<svelte:head><title>{names[ui.route]} · Meridian Inference Lab</title></svelte:head>
+<svelte:head>
+  <title
+    >{names[ui.route]} · Meridian Inference Lab{ui.windowsValidation ? ' - Windows test build' : ''}</title
+  >
+</svelte:head>
 {#snippet item(key: string)}
   <button
     class="rail-action"
@@ -300,6 +304,11 @@
         </button>
       </div>
     </header>
+    {#if ui.windowsValidation}
+      <p class="callout">
+        <strong>Windows test build</strong> · Your test history is separate. This build uses your installed Ollama.
+      </p>
+    {/if}
     {#if ui.prefWarning}<div class="callout warn">
         Some preferences could not be restored or saved. Your benchmark history is stored separately.
       </div>{/if}

@@ -1,0 +1,54 @@
+# Meridian on Windows · Test a local benchmark
+
+This unsigned x64 development build is for a short check on your own PC. It runs from an extracted folder and uses your existing Ollama installation. The test can briefly increase CPU, GPU and memory use. Save other work and avoid running another model at the same time. You do not need administrator access, a development toolchain or another model.
+
+## 1. Check your existing model
+
+Open **Start**, type **PowerShell** and open it normally. Run these lines one at a time.
+
+```powershell
+ollama --version
+ollama list
+```
+
+Use **smollm2:135m** if listed. Otherwise **qwen3:4b** works for this check and may take longer. If neither is available, pause here. Do not pull a model for this test. Keep private tags, model IDs and folder paths to yourself.
+
+## 2. Verify the ZIP before opening it
+
+1. Obtain **Meridian-Windows-x64-test.zip** from the matching successful **Desktop checks** run in [ahmetrida/milab](https://github.com/ahmetrida/milab/actions/workflows/desktop.yml). Sign in to GitHub if required. Confirm the branch and source revision with the maintainer. Use the SHA-256 value printed at the end of **Extract the portable ZIP and exercise a real Windows restart**. A copy supplied directly by the maintainer should have the same hash.
+2. In File Explorer, open the folder containing the ZIP. Click the address bar, type `powershell` and press **Enter**. This opens a normal PowerShell window in that folder.
+3. Paste this command and press **Enter**. It reads the ZIP and prints its file fingerprint.
+
+```powershell
+(Get-FileHash -LiteralPath '.\Meridian-Windows-x64-test.zip' -Algorithm SHA256).Hash
+```
+
+4. Compare all 64 characters with the expected hash. Capitalization does not matter. If you see a different hash or cannot verify the source, stop. A matching hash checks the downloaded bytes. It does not establish publisher identity or guarantee safety.
+5. Right-click the ZIP, choose **Extract All** and use a new, empty local folder. Keep the whole folder together, including **resources**. Open **Meridian.exe** in the extracted folder. If Windows warns or blocks it, stop and report the warning text. Keep SmartScreen, antivirus and other protections enabled. If WebView2 is missing, report the message before installing anything.
+
+## 3. Connect only when ready
+
+1. Look for **Windows test build** and **Overview**. Stop if the label is missing or if you see history from the ordinary application.
+2. Choose **Connect Ollama**. On first use both agreements should be unchecked. Read the General Terms and Conditions and Usage Conditions. Continue only if comfortable with both. Check both boxes and choose **Connect Ollama**.
+3. If connection fails, open Ollama normally from Start, repeat `ollama list` and try **Retry connection** once. If your local model is unavailable or marked as remote, stop here. Skip model downloads and use only the built-in prompts.
+
+## 4. Run Exact Check twice
+
+1. Select **Open Benchmark Lab**. Choose the installed tag under **Model**, then **Exact Check**. Expand **Advanced settings**. Use **3** measured repeats, **128** for the output limit and **4,096** for context. Leave thinking at the model default and **Include a cold start** unchecked.
+2. Select **Review benchmark**. Expect three prompts, nine measured requests and twelve total requests including the warm-ups. Confirm the model and choose **Start benchmark**. If the PC becomes unresponsive or a request stalls, use **Stop benchmark** and **Stop operation** when the app responds. Avoid ending processes.
+3. When the benchmark ends, choose **Open results**. Note **Completed requests**, **Reached output limit** and **Eligible answers**. A low exact score can be valid. The format of the answer matters.
+4. Expand **Prepare another run** and choose **Use settings in Lab**. Change only **Output limit** to **1**. Review and start this separate run. A short-limit warning is expected. Look at the same counts again. An answer stopped at the limit must be excluded from scoring. A thinking model may produce no visible answer. If no answers qualify, the score should be inconclusive.
+5. In **Comparison**, select the 128-token run first, then the one-token run. Use **Compare selected**. The first should be the reference. Look for **Differences withheld** and an explanation about settings. The two runs must keep their original limits.
+
+## 5. Stop and reopen safely
+
+1. In **Benchmark Lab**, choose **Complete benchmark**. Set **Output limit** to **128** and **Measured repeats** to **1**. Keep cold start off. Review and start it. This is a cancellation check. You do not need to finish all 120 prompts.
+2. After at least two trials are saved, choose **Stop benchmark**, then **Stop operation**. Wait for **Benchmark cancelled**. Open the results and note the number of saved trials. A request already in progress may finish during cancellation.
+3. Close Meridian normally. Reopen the same **Meridian.exe** and stay disconnected. Select **Review saved trials** or go to **Benchmark Results**. Check the saved count, the cancelled status and the two earlier runs. Nothing should restart on its own.
+4. In PowerShell run `ollama list` again. Your models should still be present. No forced crash, reboot, uninstall or database edit is needed.
+
+## What to report privately
+
+Send the Windows version, Ollama version, public model tag, the three counts for each Exact Check, whether the comparison was withheld and whether the cancelled count survived reopening. If blocked, send the step number and the warning text with personal information removed. Avoid sharing your full desktop, database, reports, serial numbers or private model names.
+
+Test data stays under `%LOCALAPPDATA%\MeridianValidation\LocalInferenceLab`. The test window keeps its WebView2 data and preferences under `%LOCALAPPDATA%\com.ahmetrida.meridian.validation`. Reopening the same test build reuses these folders. The ordinary history folder is separate. Closing Meridian leaves the Ollama service and any model files under your control.
