@@ -45,6 +45,8 @@ On an isolated CI host **without Ollama**, `python apps/desktop/tests/packaged_r
 
 After packaging the worker, run these commands from the repository root. The same sequence works in PowerShell and a POSIX shell. Stop if a command fails.
 
+The host build checks the worker staged beside the executable against the packaged worker. An incremental build can retain files removed in a newer worker. If the check reports a mismatch, use a fresh, empty Cargo target directory for the rebuild and subsequent run. Leave the existing output available for inspection. Do not mix files from different builds or change the expected fingerprint.
+
 ```sh
 cd apps/desktop
 npm ci --ignore-scripts --no-audit --no-fund

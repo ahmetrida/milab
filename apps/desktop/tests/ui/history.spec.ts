@@ -28,7 +28,17 @@ test('distinguishes unnamed retries, unavailable grades and reversed output limi
     await expect(evidence.getByText('0 / 3', { exact: true })).toHaveCount(3)
     await button('Compare').click()
     await expect(page.locator('.slots')).toContainText('Output limit 128 tokens')
-    await short.click()
+    // At the minimum desktop height, the history list begins below the fold.
+    // Tabbing past the filters must reach the available run and skip the reference.
+    await page.setViewportSize({ width: 1280, height: 500 })
+    await expect(button('Refresh history')).toBeEnabled()
+    await button('Refresh history').focus()
+    await page.keyboard.press('Tab')
+    await expect(short).toBeFocused()
+    await expect(short).toBeInViewport()
+    await page.keyboard.press('Enter')
+    await expect(short).toBeDisabled()
+    await page.setViewportSize({ width: 1440, height: 900 })
     await button('Compare selected').click()
     await expect(page.getByText('Differences withheld')).toBeVisible()
     const table = page.getByRole('table', { name: 'Changed settings for Run 2' })
