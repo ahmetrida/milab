@@ -460,6 +460,12 @@ ol {
 .page > .callout {
   margin-bottom: var(--gap);
 }
+.page > p.callout {
+  display: block;
+}
+.page > .callout > .link {
+  flex-shrink: 0;
+}
 .active-task {
   width: 100%;
   text-align: left;
@@ -915,6 +921,11 @@ kbd {
   }
 }
 @media (max-width: 745px) {
+  .page > .callout {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
   .grid {
     grid-template-columns: minmax(0, 1fr);
   }

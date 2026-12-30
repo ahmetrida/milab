@@ -113,6 +113,14 @@ test('a stopped writer shows saved counts and waits for an explicit storage chec
     await expect(page.getByText('2 of 12 trials saved')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Stop benchmark' })).toHaveCount(0)
     await expect(page.getByText(/started in another session/)).toHaveCount(0)
+    await page.setViewportSize({ width: 420, height: 500 })
+    await expect(check).toBeInViewport()
+    const lines = await check.evaluate((button) => {
+      const label = document.createRange()
+      label.selectNodeContents(button)
+      return label.getClientRects().length
+    })
+    expect(lines).toBe(1)
     fixture('expire')
     await page.clock.fastForward(5000)
     const checks = () => page.evaluate(() => (window as unknown as { checks: number }).checks)
