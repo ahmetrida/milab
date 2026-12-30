@@ -8,7 +8,7 @@ import re
 from .catalogue import MODELS, hardware_fit
 from .hardware import machine_snapshot, model_disk_free
 from .history import utc_now
-from .ollama import installed_models, request
+from .ollama import installed_models, request, tag_problem
 from .workloads import TASKS
 
 
@@ -50,7 +50,7 @@ def describe_models(installed: dict, machine: dict) -> list[dict]:
         size = local.get("size") if local else None
         actual = size if type(size) is int and 0 < size < 2**53 else None
         caps = local.get("capabilities") if local else None
-        problem = None
+        problem = tag_problem(tag)
         if local and not digest:
             problem = "Ollama did not report a usable model digest. Refresh the model list."
         elif isinstance(caps, list) and "completion" not in caps:

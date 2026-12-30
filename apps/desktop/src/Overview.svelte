@@ -38,6 +38,7 @@
   let transfer = $derived(ui.activity.download)
   let candidates = $derived(optionsFor(ui.task))
   let candidate = $derived(candidates[0])
+  let usable = $derived(ui.inventory.filter((m) => m.digest && !m.problem).length)
   let panel: HTMLElement
   let os = $derived(primaryOS())
   const collection = [0, 2, 3]
@@ -151,17 +152,25 @@
         </div>
         <div>
           {#if ui.online}
-            <h2>{ui.inventory.length ? 'Test a model' : 'Find your first model'}</h2>
+            <h2>
+              {usable
+                ? 'Test a model'
+                : ui.inventory.length
+                  ? 'Check installed models'
+                  : 'Find your first model'}
+            </h2>
             <p>
-              {ui.inventory.length
-                ? ui.inventory.length +
+              {usable
+                ? usable +
                   ' local ' +
-                  (ui.inventory.length === 1 ? 'model is' : 'models are') +
+                  (usable === 1 ? 'model is' : 'models are') +
                   ' available. Start with a short benchmark.'
-                : 'Ollama is connected. Choose a model to start testing on this device.'}
+                : ui.inventory.length
+                  ? 'None of the installed models can be selected. Check the details in Model Library.'
+                  : 'Ollama is connected. Choose a model to start testing on this device.'}
             </p>
-            <button class="primary" onclick={() => go(ui.inventory.length ? 'lab' : 'library')}>
-              {ui.inventory.length ? 'Open Benchmark Lab' : 'Explore models'}<ArrowRight size={18} />
+            <button class="primary" onclick={() => go(usable ? 'lab' : 'library')}>
+              {usable ? 'Open Benchmark Lab' : 'Explore models'}<ArrowRight size={18} />
             </button>
           {:else}
             <h2>Set up local AI</h2>

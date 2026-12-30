@@ -5,6 +5,7 @@
   import { call, message } from './bridge'
   import { power, refresh, external } from './runtime'
   import { valid } from './preferences'
+  import { verifiedChoice } from './inventory'
   import Parameters from './Parameters.svelte'
   import Icon from './Icon.svelte'
   import logo from '../assets/meridian.svg'
@@ -45,9 +46,7 @@
       current = false
     }
   })
-  let selected = $derived(
-    ui.inventory.find((m) => m.tag === prefs.defaultModel && m.digest === prefs.defaultDigest)
-  )
+  let selected = $derived(verifiedChoice(ui.inventory, prefs.defaultModel, prefs.defaultDigest))
   function prefer(tag: string) {
     const model = ui.inventory.find((m) => m.tag === tag)
     prefs.defaultModel = tag
@@ -124,23 +123,36 @@
             aria-label="Preferred model"
             value={selected?.tag || ''}
             onchange={(e) => prefer(e.currentTarget.value)}
-            disabled={!ui.online}
+            disabled={!ui.online || ui.checkingModels}
           >
-            <option value="">Automatic selection</option>
+            <option value="">
+              {prefs.defaultModel && !selected ? 'Preferred model unavailable' : 'Automatic selection'}
+            </option>
             {#each ui.inventory as model}<option value={model.tag} disabled={!!model.problem}>
-                {model.name} · {model.tag}
+                {model.name}{model.name === model.tag ? '' : ' · ' + model.tag}
               </option>{/each}
           </select><small>
             The preference is used on the next connection if the installed digest still matches.
           </small>
         </label>
-        {#if prefs.defaultModel && !selected}<p class="callout warn">
-            The preferred variant cannot be verified. Connect and refresh the library.
-          </p>{/if}
+        {#if prefs.defaultModel && !selected}
+          <div class="group tight">
+            <p class="callout warn">
+              The preferred model could not be verified. Meridian will wait for your choice.
+            </p>
+            <button class="link left" disabled={ui.checkingModels} onclick={() => prefer('')}>
+              Clear preference
+            </button>
+          </div>
+        {/if}
         <div class="split">
           <button class="link" onclick={() => openDialog('device')}>
             Your device<ChevronRight size={16} />
-          </button><button class="secondary" disabled={ui.working || !!ui.jobs} onclick={refresh}>
+          </button><button
+            class="secondary"
+            disabled={!ui.online || ui.checkingModels || ui.working || !!ui.jobs}
+            onclick={refresh}
+          >
             Refresh inventory
           </button>
         </div>

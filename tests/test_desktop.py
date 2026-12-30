@@ -10,7 +10,7 @@ from localinferencelab.history import History, utc_now
 from localinferencelab.worker import MAX_REQUEST, serve
 
 
-TAG = "fixture:local"
+TAG = "fixture:demo"
 DIGEST = "a" * 64
 INVENTORY = ("1", {TAG: {"digest": DIGEST}})
 PLAN = dict(model=TAG, digest=DIGEST, preset="exact-check-v1", custom=[], repeats=3,
@@ -66,6 +66,14 @@ class DesktopTests(unittest.TestCase):
         self.assertTrue(all(r["error"] for r in replies[:-1]))
         self.assertNotIn("private", str(replies))
         self.assertEqual(replies[-1]["result"]["total"], 0)
+
+    @patch("localinferencelab.planning.inventory")
+    def test_review_blocks_a_literal_local_suffix_before_contacting_ollama(self, inventory):
+        self.app.connected = True
+        with self.assertRaisesRegex(ValueError, ":latest"):
+            self.app.execute("review", {**PLAN, "model": "fixture:local"})
+        inventory.assert_not_called()
+        self.assertIsNone(self.app.pending)
 
     @patch("localinferencelab.library.request")
     def test_new_profile_does_not_contact_ollama_or_accept_one_agreement(self, request):

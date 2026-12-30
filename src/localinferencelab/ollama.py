@@ -119,6 +119,15 @@ def is_local_tag(name: str) -> bool:
     )
 
 
+def tag_problem(name: str) -> str | None:
+    # Ollama 0.40.26 lists this literal tag but resolves it as a routing
+    # suffix during inference. Its :latest sibling can be a different model.
+    if name.lower().endswith(":local"):
+        return ("Ollama can resolve :local to :latest. Choose an explicit installed tag "
+                "whose identity can be checked.")
+    return None
+
+
 def local_capabilities(name: str, details: dict, *, context: int | None, think: bool | None) -> dict:
     """Do not forward model templates, local paths, system text or other untrusted fields."""
     if not is_local_tag(name) or details.get("remote_host") or details.get("remote_model"):

@@ -42,6 +42,8 @@ This completes the upgrade check. You can close Meridian without running any mod
 2. Choose **Connect Ollama**. On first use both agreements should be unchecked. Read the General Terms and Conditions and Usage Conditions. Continue only if comfortable with both. Check both boxes and choose **Connect Ollama**.
 3. If connection fails, open Ollama normally from Start, repeat `ollama list` and try **Retry connection** once. If your local model is unavailable or marked as remote, stop here. Skip model downloads and use only the built-in prompts.
 
+To check the model list without running a benchmark, open **Model Library → Installed**. Look for your existing tag and the time beside **Models checked**. Switch to another window and back, or choose **Refresh**. The same model should remain available if the list has not changed.
+
 ## 4. Run Exact Check twice
 
 1. Select **Open Benchmark Lab**. Choose the installed tag under **Model**, then **Exact Check**. Expand **Advanced settings**. Use **3** measured repeats, **128** for the output limit and **4,096** for context. Leave thinking at the model default and **Include a cold start** unchecked.

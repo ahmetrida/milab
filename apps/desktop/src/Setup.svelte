@@ -19,7 +19,9 @@
     Stop disconnects Meridian from this service. Ollama stays available for other applications.
   </p>
   <div class="actions">
-    <button class="secondary" onclick={refresh} disabled={ui.working}>Refresh inventory</button>
+    <button class="secondary" onclick={refresh} disabled={ui.working || ui.checkingModels || !!ui.jobs}>
+      Refresh inventory
+    </button>
     <button class="primary" onclick={power} disabled={ui.working}><Power size={17} />Stop Meridian</button>
   </div>
 {:else}

@@ -7,7 +7,6 @@
     ChevronRight,
     LayoutGrid,
     List,
-    RefreshCw,
     Pin,
     PinOff,
     X
@@ -24,7 +23,8 @@
     motionOff,
     type DisplayModel
   } from './store.svelte'
-  import { refresh, external } from './runtime'
+  import { external } from './runtime'
+  import InventoryStatus from './InventoryStatus.svelte'
   import { modelSize, fits, labFor } from './models'
   import Origami from './Origami.svelte'
   import Finder from './Finder.svelte'
@@ -102,15 +102,6 @@
         <option value={-1}>All tasks</option>
         {#each tasks as task, i}<option value={i}>{task}</option>{/each}
       </select>
-      <button
-        class="icon"
-        title="Refresh inventory"
-        aria-label="Refresh inventory"
-        disabled={ui.working || !!ui.jobs}
-        onclick={refresh}
-      >
-        <RefreshCw size={19} class={ui.working ? 'spin' : ''} />
-      </button>
     </div>
     <div class="split">
       <div class="segment" role="group" aria-label="Availability">
@@ -148,6 +139,7 @@
         </div>
       </div>
     </div>
+    <InventoryStatus />
   </div>
   {#if !ui.online}<div class="split hint">
       <span class="small">Browse offline. Connect to check what’s installed on this device.</span>
@@ -170,7 +162,7 @@
                   </span>{/if}
               </div>
               <h2 id="model-title">{m.name}</h2>
-              <code class="small">{m.tag}</code>
+              {#if m.name !== m.tag}<code class="small">{m.tag}</code>{/if}
             </div>
           </div>
           <div class="row tight pin-tools">
@@ -179,6 +171,7 @@
                 class="icon"
                 aria-label="Pin as preferred model"
                 title="Pin as preferred model"
+                disabled={ui.checkingModels}
                 aria-pressed={prefs.defaultModel === m.tag && prefs.defaultDigest === m.digest}
                 onclick={() => pin(m)}
               >
@@ -238,13 +231,17 @@
           </div>
         </details>
         <div class="actions">
-          {#if m.local && !m.problem}<button class="primary" onclick={() => labFor(m.tag, ui.libTask)}>
+          {#if m.local && !m.problem}<button
+              class="primary"
+              disabled={ui.checkingModels}
+              onclick={() => labFor(m.tag, ui.libTask)}
+            >
               Use in Lab<ArrowRight size={17} />
             </button>
           {:else if m.local}<button class="secondary" onclick={() => guide(2)}>Check installation</button>
           {:else if m.downloadable && ui.online}<button
               class="primary"
-              disabled={!!ui.jobs}
+              disabled={!!ui.jobs || ui.checkingModels || ui.checkingActivity}
               onclick={() => openDialog('download', m.tag)}
             >
               Review download<ArrowRight size={17} />
@@ -290,7 +287,7 @@
       </button>
     {/each}
   </div>
-  {#if !filtered.length}<section class="card empty">
+  {#if !ui.checkingModels && !filtered.length}<section class="card empty">
       <h2>
         {!ui.online && ['Installed', 'External'].includes(ui.filter)
           ? 'Connect to check installed models'

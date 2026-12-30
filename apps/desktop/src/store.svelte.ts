@@ -132,6 +132,8 @@ export const ui = $state({
   device: null as Device | null,
   models: [] as DisplayModel[],
   inventory: [] as DisplayModel[],
+  checkingModels: false,
+  modelChanges: '',
   suggestions: {} as Record<string, string[]>,
   task: -1,
   more: false,
@@ -172,7 +174,7 @@ export const ui = $state({
   lab: {
     model: '',
     digest: '',
-    requireSelection: false,
+    autoSelect: true,
     mode: 'quick' as Mode,
     task: 0,
     level: 0,

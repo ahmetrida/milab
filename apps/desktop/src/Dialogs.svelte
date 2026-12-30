@@ -221,7 +221,7 @@
             <button class="link" onclick={() => lesson(2)}>How memory works</button><button
               class="primary"
               onclick={refresh}
-              disabled={busy}
+              disabled={busy || ui.checkingModels || !!ui.jobs}
             >
               {busy ? 'Refreshing…' : 'Refresh readings'}
             </button>
@@ -273,7 +273,7 @@
           <div class="actions">
             <button class="quiet" disabled={busy} onclick={dismiss}>Cancel</button><button
               class="primary"
-              disabled={busy || !!ui.jobs}
+              disabled={busy || !!ui.jobs || ui.checkingModels || ui.checkingActivity}
               onclick={() => download(ui.parameter)}
             >
               <Download size={17} />Download {bytes(model.size)}

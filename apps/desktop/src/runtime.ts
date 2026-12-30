@@ -1,17 +1,7 @@
 import { call, message, onWorkerLoss, openResource } from './bridge'
-import {
-  ui,
-  prefs,
-  byTag,
-  go,
-  detail,
-  toast,
-  openDialog,
-  closeDialog,
-  primaryOS,
-  type DisplayModel
-} from './store.svelte'
-import { workloadId } from './models'
+import { ui, prefs, byTag, go, detail, toast, openDialog, closeDialog, primaryOS } from './store.svelte'
+import { suggestModel, workloadId } from './models'
+import { inventoryChanges, verifiedChoice } from './inventory'
 import { agreementVersion } from './preferences'
 import type { Activity, Destination, Entry, Library } from './contracts'
 
@@ -19,38 +9,30 @@ let disconnected: Library | undefined
 const art = [0, 1, 2, 3, 4, 5, 1, 2, 1, 1, 3, 3, 7, 6, 5, 0]
 function updateLibrary(value: Library) {
   if (!value.version) disconnected = value
+  const previous = ui.online ? ui.inventory : null
   ui.version = value.version || ''
   ui.online = !!value.version
   ui.device = value.machine
   ui.models = value.models.map((m, i) => ({ ...m, art: art[i] ?? i % 8 }))
   ui.inventory = ui.models.filter((m) => m.local)
+  ui.modelChanges = previous && ui.online ? inventoryChanges(previous, ui.inventory) : ''
   ui.suggestions = value.suggestions
   if (!ui.online) return
-  const usable = (m: DisplayModel) => m.local && !m.problem && !!m.digest
-  const current = byTag(ui.lab.model)
-  if (ui.lab.model && (!current || !usable(current) || current.digest !== ui.lab.digest)) {
-    ui.lab.info = 'The previous model is missing or changed. Choose an installed variant again.'
+  if (ui.expanded && !byTag(ui.expanded)) ui.expanded = ''
+  if (ui.lab.model && !verifiedChoice(ui.inventory, ui.lab.model, ui.lab.digest)) {
+    const selected = byTag(ui.lab.model)
+    ui.lab.info = !selected?.local
+      ? 'The selected model is no longer listed. Choose another installed model.'
+      : selected.problem ||
+        'The selected model changed. Check its source and select the intended version again.'
     ui.lab.model = ''
     ui.lab.digest = ''
-    ui.lab.requireSelection = true
+    ui.lab.error = ''
+    ui.lab.autoSelect = false
     return
   }
-  if (!ui.lab.model && !ui.lab.requireSelection) {
-    const preferred = ui.inventory.find(
-      (m) => m.tag === prefs.defaultModel && m.digest === prefs.defaultDigest && usable(m)
-    )
-    const suggested = ui.inventory.find((m) => usable(m) && !m.external && m.fit === 'Recommended')
-    const first = preferred || suggested
-    if (first) {
-      ui.lab.model = first.tag
-      ui.lab.digest = first.digest || ''
-      ui.lab.info = preferred
-        ? 'Your preferred local model.'
-        : 'Selected an installed model with a recommended fit. You can change it below.'
-    } else if (ui.inventory.length) {
-      ui.lab.info = 'Check the source and fit of an installed model, then choose it here.'
-    }
-  }
+  // A background refresh must not replace an existing selection with a new arrival.
+  if (!previous || !ui.lab.model) suggestModel()
 }
 export async function recent() {
   const page = await call('history', { query: '', offset: 0 })
@@ -135,7 +117,8 @@ export async function watch() {
       const checkConnection = data.run?.id === ownRun && data.run?.status === 'failed'
       ownRun = ''
       await recent()
-      if ((ui.lastKind === 'download' || checkConnection) && ui.online) await refreshLibrary()
+      if ((ui.lastKind === 'download' || checkConnection || modelScreen()) && ui.online)
+        await refreshLibrary()
       if (ui.route !== 'work') {
         if (ui.lastKind === 'run')
           toast(
@@ -252,23 +235,51 @@ function loseConnection(e: unknown) {
   }
 }
 
-async function refreshLibrary() {
+async function refreshLibrary(automatic = false) {
+  if (ui.checkingModels || ui.review) return
+  ui.checkingModels = true
   try {
     updateLibrary(await call('refresh', {}))
     ui.fault = ''
   } catch (e) {
     loseConnection(e)
-    throw e
+    // Automatic checks surface connection loss inline, without opening setup.
+    if (!automatic) throw e
+  } finally {
+    ui.checkingModels = false
   }
 }
 
+const modelScreen = () => ui.route === 'library' || ui.route === 'lab'
+
+// Check on entry or return from another window while connected and idle.
+// Refresh invalidates an approval in the worker, so never interrupt a review.
+export function checkInventory() {
+  if (
+    !modelScreen() ||
+    !ui.ready ||
+    !ui.online ||
+    ui.stopped ||
+    ui.connecting ||
+    ui.working ||
+    ui.jobs ||
+    ui.checkingActivity ||
+    ui.modal ||
+    ui.review
+  )
+    return
+  void refreshLibrary(true)
+}
+
 export async function refresh() {
+  if (ui.jobs || ui.review || ui.checkingModels || ui.connecting) return
   await runAction(async () => {
     await refreshLibrary()
-    toast('Device and model information refreshed.')
+    toast(ui.online ? 'Device and model information refreshed.' : 'Device readings refreshed.')
   })
 }
 export async function review() {
+  if (ui.checkingModels || ui.checkingActivity) return
   if (!ui.online) {
     openDialog('setup')
     return
@@ -317,6 +328,7 @@ export async function start() {
   }
 }
 export async function download(tag: string) {
+  if (ui.checkingModels || ui.checkingActivity) return
   if (!ui.online) {
     openDialog('setup')
     return
