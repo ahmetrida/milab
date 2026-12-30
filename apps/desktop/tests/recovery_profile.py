@@ -7,6 +7,8 @@ import sys
 import tempfile
 import time
 
+from localinferencelab.catalogue import MODELS
+from localinferencelab.downloads import Downloads
 from localinferencelab.history import History, utc_now
 from localinferencelab.presets import PRESETS
 
@@ -37,6 +39,18 @@ def run(action: str):
             / "LocalInferenceLab" / "history.sqlite3")
     if not path.resolve().is_relative_to(root):
         raise RuntimeError("Expected an isolated profile.")
+    if action == "transfer" and not any(root.iterdir()):
+        model = MODELS["smollm2:135m"]
+        downloads = Downloads(path)
+        with closing(sqlite3.connect(downloads.path)) as db, db:
+            db.execute("INSERT INTO downloads VALUES (?,?,'running','Downloading Layers',?,?,?,0,NULL)",
+                       ("d" * 32, model.tag, 12000000, model.download_bytes, time.time() - 10))
+        return
+    if action == "expire-transfer" and path.is_file():
+        with closing(sqlite3.connect(History(path).download_path)) as db, db:
+            changed = db.execute("UPDATE downloads SET heartbeat=0 WHERE id=? AND state='running'", ("d" * 32,))
+            assert changed.rowcount == 1
+        return
     if action == "seed" and not any(root.iterdir()):
         key = seed(History(path))
         timestamp = time.time() - 10

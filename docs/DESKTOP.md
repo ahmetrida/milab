@@ -80,6 +80,14 @@ Ollama 0.40.26 can list a literal tag ending in `:local` yet resolve it to the s
 
 Automatic selection considers identified, installed variants with a **Recommended** fit. A task benchmark also requires a match in the task list. Among matches the smaller variant comes first. This is a starting point for testing. A verified preference takes precedence, with a warning if task or fit evidence is missing. When memory appears insufficient, choose manually after checking the device. Changing tasks keeps manual selections and models copied from earlier results.
 
+## Checking an interrupted model download
+
+Open the last transfer in **Model Library** and refresh the installed list. The transfer record describes what Meridian observed. The current model check compares the installed digest with the current catalogue. If they match, there is no need to download again. If the tag has a different identity, inspect the source before use. The original transfer record stays unchanged.
+
+**Stop waiting** closes the owning session's request. Ollama can keep layers or continue work for another client. The local model list cannot show every in-progress transfer. If no installed copy is listed, check the other client before deciding whether to retry. Reopening the app or refreshing never starts a download.
+
+A confirmed download checks the registry manifest and then the installed list again. A matching installation skips the pull. A conflicting identity, unreadable list or insufficient free space blocks it. The progress bar shows layer bytes reported by Ollama, which may include cached layers. Only a matching installed digest confirms installation.
+
 ## When history storage is low
 
 The desktop checks free space on the history drive at review and again before reserving a run. The estimate allows 1 MiB for metadata plus 2 KiB per planned trial, including warm-ups and cold starts. This check cannot reserve space or detect every quota. A refused start keeps the Lab draft. Restore space or folder access and review again.

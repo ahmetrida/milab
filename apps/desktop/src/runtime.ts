@@ -1,5 +1,16 @@
 import { call, message, onWorkerLoss, openResource } from './bridge'
-import { ui, prefs, byTag, go, detail, toast, openDialog, closeDialog, primaryOS } from './store.svelte'
+import {
+  ui,
+  prefs,
+  byTag,
+  go,
+  browse,
+  detail,
+  toast,
+  openDialog,
+  closeDialog,
+  primaryOS
+} from './store.svelte'
 import { suggestModel, workloadId } from './models'
 import { inventoryChanges, verifiedChoice } from './inventory'
 import { agreementVersion } from './preferences'
@@ -372,5 +383,5 @@ export async function external(destination: Destination) {
 }
 export function showLatest() {
   if (ui.lastKind === 'run') detail(ui.lastJob)
-  else go('library', false, true)
+  else browse(-1, ui.lastModel)
 }

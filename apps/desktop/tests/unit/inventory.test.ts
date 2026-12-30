@@ -1,8 +1,19 @@
 import { expect, it } from 'vitest'
-import { inventoryChanges, modelChoice, verifiedChoice } from '../../src/inventory'
+import { inventoryChanges, modelChoice, transferEvidence, verifiedChoice } from '../../src/inventory'
 
 const local = { tag: 'local:private', digest: 'a'.repeat(64), problem: null }
 const alias = { ...local, tag: 'local:alias' }
+
+it('distinguishes a current installation from the previous transfer outcome', () => {
+  const model = { local: true, digest: 'sha256:' + local.digest, manifest: local.digest, problem: null }
+  expect(transferEvidence(model, false, false).label).toContain('unknown')
+  expect(transferEvidence(model, true, true).label).toContain('Checking')
+  expect(transferEvidence({ ...model, local: false }, true, false).label).toContain('No installed')
+  expect(transferEvidence({ ...model, digest: null }, true, false).label).toContain('unverified')
+  expect(transferEvidence({ ...model, problem: 'unsupported' }, true, false).label).toContain('unverified')
+  expect(transferEvidence({ ...model, manifest: 'b'.repeat(64) }, true, false).label).toContain('Different')
+  expect(transferEvidence(model, true, false).label).toContain('matches')
+})
 const writer = {
   ...local,
   local: true,

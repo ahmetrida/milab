@@ -118,7 +118,7 @@ class Desktop:
                 self.last_run = self.history.latest_stopped_run()
             if self.last_download is None:
                 recent = self.transfers.recent()
-                if recent and recent["state"] in ("interrupted", "stopped"):
+                if recent and recent["state"] in ("interrupted", "stopped", "failed"):
                     self.last_download = recent["id"]
             workloads = [{"id": key, "label": p.label, "prompts": p.prompts, "repeats": p.repeats,
                           "output_tokens": p.output_tokens, "keyed": bool(p.expected_answers)}

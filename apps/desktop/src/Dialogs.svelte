@@ -254,14 +254,19 @@
             <span class="pill">{bytes(model.size)}</span>
           </div>
           <p>
-            Meridian will check the registry manifest, then ask Ollama to download this variant. Confirm you
-            accept its licence and the storage and network usage.
+            Meridian checks the registry and installed models before asking Ollama to download this variant.
+            Confirm you accept its licence and the storage and network usage.
+          </p>
+          <p class="small">
+            If another app is downloading this model, wait for it to finish and refresh the library.
           </p>
           <dl class="facts">
             <dt>Source</dt>
             <dd>registry.ollama.ai</dd>
             <dt>Variant</dt>
             <dd>{model.tag}</dd>
+            <dt>Destination</dt>
+            <dd>Ollama’s configured model storage</dd>
             <dt>Free space estimate</dt>
             <dd>{bytes(ui.device?.disk_free)}</dd>
           </dl>

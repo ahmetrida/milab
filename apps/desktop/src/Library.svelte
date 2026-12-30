@@ -25,6 +25,7 @@
   } from './store.svelte'
   import { external } from './runtime'
   import InventoryStatus from './InventoryStatus.svelte'
+  import TransferStatus from './TransferStatus.svelte'
   import { modelSize, fits, labFor } from './models'
   import Origami from './Origami.svelte'
   import Finder from './Finder.svelte'
@@ -217,6 +218,15 @@
           </div>
         </div>
         {#if m.problem}<p class="callout warn">{m.problem}</p>{/if}
+        {#if ui.activity.download?.model === m.tag && ['stopped', 'interrupted', 'failed'].includes(ui.activity.download.state)}
+          <div class="group tight pad">
+            <h3>Last transfer · {ui.activity.download.stage}</h3>
+            <TransferStatus transfer={ui.activity.download} />
+            {#if ui.activity.download.state === 'failed' && ui.activity.download.error}
+              <p class="small">{ui.activity.download.error}</p>
+            {/if}
+          </div>
+        {/if}
         <details>
           <summary>Identity and source</summary>
           <div class="group tight">

@@ -304,12 +304,14 @@ class RecoveryTests(unittest.TestCase):
         entered, release = Event(), Event()
 
         def wait(*_args, **_kwargs):
+            if not pull.called:
+                return {"models": []}
             entered.set()
             release.wait(5)
             return {"models": [{"name": self.model.tag, "digest": self.model.manifest}]}
 
         with (patch("localinferencelab.downloads.verify_manifest"),
-              patch("localinferencelab.downloads.pull_model"),
+              patch("localinferencelab.downloads.pull_model") as pull,
               patch("localinferencelab.downloads.request", side_effect=wait)):
             key = self.transfer.start(self.model)
             try:

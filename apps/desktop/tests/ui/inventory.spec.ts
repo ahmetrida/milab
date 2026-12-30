@@ -1,6 +1,10 @@
 import type { Page } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import type { Library } from '../../src/contracts'
-import { test, expect } from './session'
+import { test, expect, launch } from './session'
 
 const tag = 'qwen3:4b'
 const fallback = 'smollm2:135m'
@@ -29,6 +33,7 @@ async function installInventoryBridge(page: Page) {
     }
     bridge.invoke = async (command, params) => {
       const op = params.message?.op
+      if (command === 'request' && op === 'download') throw Error('Unexpected transfer in inventory test')
       if (command === 'request' && ['connect', 'refresh', 'disconnect'].includes(op))
         return (window as unknown as { listModels: (op: string) => Promise<Library> }).listModels(op)
       return invoke(command, params)
@@ -77,6 +82,61 @@ async function connect(page: Page) {
   await dialog.getByRole('button', { name: 'Connect Ollama' }).click()
   await expect(dialog).not.toBeVisible()
 }
+
+test('an interrupted transfer remains historical when another client completes installation', async ({
+  page
+}) => {
+  const profile = await mkdtemp(path.join(tmpdir(), 'meridian-history-'))
+  const fixture = (action: string) =>
+    execFileSync('python', [path.resolve('tests/recovery_profile.py'), action], { cwd: profile })
+  let session: Awaited<ReturnType<typeof launch>> | undefined
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  try {
+    fixture('transfer')
+    session = await launch(page, profile)
+    await page.getByRole('button', { name: /View progress/ }).click()
+    await expect(page.getByText('Waiting for an update')).toBeVisible()
+    await expect(button('Stop waiting')).toHaveCount(0)
+    await expect(page.getByRole('progressbar', { name: 'Observed layer bytes' })).toHaveAttribute(
+      'value',
+      '12000000'
+    )
+    await nav(page, 'Settings')
+    await expect(page.getByRole('button', { name: /View progress/ })).toBeVisible()
+    fixture('expire-transfer')
+    await expect(page.getByRole('button', { name: /View progress/ })).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByText('Installation unknown.')).toBeVisible()
+    const state = await inventory(page)
+    expect(state.calls).toEqual([])
+    await connect(page)
+    await expect(page.getByText('No installed copy listed.')).toBeVisible()
+    await button('Open Model Library').click()
+    await expect(button('Review download')).toBeEnabled()
+    await button('Review download').click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('If another app is downloading')
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    state.tags = [fallback]
+    await focusWindow(page)
+    await expect(page.getByText('Installed model matches the current catalogue.')).toBeVisible()
+    await expect(button('Review download')).toHaveCount(0)
+    await expect(button('Use in Lab')).toBeEnabled()
+    await expect(page.getByText('Last transfer · Tracking interrupted')).toBeVisible()
+    const shots = process.env.MERIDIAN_SCREENSHOTS
+    if (shots) await page.screenshot({ path: path.join(shots, 'transfer-reconciled.png') })
+    await nav(page, 'Overview')
+    await expect(page.getByText(/12 MB observed/)).toBeVisible()
+    await expect(page.getByText('Installed model matches the current catalogue.')).toBeVisible()
+    await page.reload()
+    await expect(page.getByText('Installation unknown.')).toBeVisible()
+    expect(session.errors).toEqual([])
+    expect(session.network).toEqual([])
+  } finally {
+    await session?.close()
+    await rm(profile, { recursive: true, force: true })
+  }
+})
 
 test('entry and focus reconcile external changes and preserve the Lab draft', async ({ page, session }) => {
   const state = await inventory(page)

@@ -2,6 +2,38 @@ import type { Model } from './contracts'
 
 type Installed = Pick<Model, 'tag' | 'digest' | 'problem'>
 
+/** Reconcile the current catalogue with a fresh listing. A historical transfer
+ * can stay interrupted even when another client subsequently installed the model.
+ */
+export function transferEvidence(
+  model: Pick<Model, 'local' | 'digest' | 'manifest' | 'problem'> | undefined,
+  online: boolean,
+  checking: boolean
+) {
+  if (!online)
+    return {
+      label: 'Installation unknown.',
+      detail: 'Connect Ollama to check the local model list. Nothing restarts automatically.'
+    }
+  if (checking) return { label: 'Checking installation…', detail: '' }
+  if (!model?.local)
+    return {
+      label: 'No installed copy listed.',
+      detail: 'Ollama may still be downloading. Check any other client and refresh before retrying.'
+    }
+  if (model.problem || !model.manifest || !model.digest)
+    return {
+      label: 'Installed copy unverified.',
+      detail: 'Check the source and identity in Model Library.'
+    }
+  if (model.digest.replace(/^sha256:/, '') !== model.manifest)
+    return { label: 'Different variant installed.', detail: 'Check its source and digest before use.' }
+  return {
+    label: 'Installed model matches the current catalogue.',
+    detail: 'No further download is needed.'
+  }
+}
+
 /** Describe changes without putting local names, IDs or paths in a notice. */
 export function inventoryChanges(previous: Installed[], current: Installed[]) {
   const before = new Map(previous.map((m) => [m.tag, m]))

@@ -63,7 +63,7 @@
         if (update.state !== "running") { location.reload(); return; }
         if (update.completed > 0) progress.value = update.completed;
         stage.textContent = update.stage;
-        const text = update.cancel_requested ? "Cancellation requested." :
+        const text = update.cancel_requested ? "Stopping this request. Ollama may continue the transfer." :
           Math.round(update.completed / 1048576) + " MiB observed of " +
           Math.round(update.total / 1048576) + " MiB reviewed.";
         if (count.textContent !== text) count.textContent = text;

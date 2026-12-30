@@ -33,6 +33,7 @@
   import { labFor, modelSize, optionsFor, fits } from './models'
   import Landscape from './Landscape.svelte'
   import Origami from './Origami.svelte'
+  import TransferStatus from './TransferStatus.svelte'
   let hardware = $derived(ui.device)
   let previous = $derived(ui.activity.run)
   let transfer = $derived(ui.activity.download)
@@ -78,7 +79,7 @@
       </div>
     </section>
   {/if}
-  {#if !ui.jobs && transfer && (transfer.state === 'interrupted' || transfer.state === 'stopped') && ui.dismissedTransfer !== transfer.id}
+  {#if !ui.jobs && transfer && ['interrupted', 'stopped', 'failed'].includes(transfer.state) && ui.dismissedTransfer !== transfer.id}
     <section class="card group recovery">
       <div class="split">
         <h2>Check the last model transfer</h2>
@@ -90,10 +91,8 @@
           <X size={18} />
         </button>
       </div>
-      <p>
-        {transfer.model} · {transfer.error ||
-          'Ollama may have kept some layers. Check installed models before retrying.'}
-      </p>
+      <p>{transfer.model} · {transfer.stage} · {bytes(transfer.completed)} observed</p>
+      <TransferStatus {transfer} />
       <div>
         <button class="secondary" onclick={() => browse(-1, transfer!.model)}>
           Open Model Library<ArrowRight size={17} />

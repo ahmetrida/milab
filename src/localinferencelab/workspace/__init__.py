@@ -174,6 +174,7 @@ def create_app(database: Path, port: int = 8765) -> Flask:
                 if jobs.current():
                     raise ValueError("Wait for the benchmark to finish before downloading.")
                 key = downloads.start(model)
+                session["active_download"] = key
         except (ValueError, RuntimeError) as exc:
             return page("error", title="Download Unavailable", message=str(exc)), 409
         return redirect(url_for("download_page", key=key), code=303)
@@ -183,7 +184,8 @@ def create_app(database: Path, port: int = 8765) -> Flask:
         state = downloads.state(key)
         if state is None:
             abort(404)
-        return page("download", download=state)
+        return page("download", download=state,
+                    owned=session.get("active_download") == key and downloads.owned() == key)
 
     @app.get("/downloads/<key>/status")
     def download_status(key):
@@ -195,6 +197,9 @@ def create_app(database: Path, port: int = 8765) -> Flask:
 
     @app.post("/downloads/<key>/cancel")
     def cancel_download(key):
+        if session.get("active_download") != key:
+            return page("error", title="Transfer In Another Session",
+                        message="Only the session that started this transfer can stop waiting."), 409
         try:
             downloads.cancel(key)
         except ValueError:
