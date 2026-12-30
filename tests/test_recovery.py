@@ -51,6 +51,13 @@ class RecoveryTests(unittest.TestCase):
         self.addCleanup(app.close)
         return app
 
+    def test_older_reservation_without_counts_does_not_block_startup(self):
+        key = self.store.start({"created_at": utc_now(), "model": "old:local"})
+        self.store.finish(key, "interrupted", "Old session")
+        app = self.app()
+        self.assertIsNone(app.execute("hello", {})["activity"]["run"])
+        self.assertEqual(app.execute("history", {"query": "", "offset": 0})["items"][0]["run_id"], key)
+
     def stale_run(self):
         with patch("time.time", return_value=100):
             key = self.store.start(self.base)

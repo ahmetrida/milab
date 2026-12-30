@@ -2,26 +2,24 @@
 
 mod files;
 mod integrity;
+mod lifecycle;
 mod protocol;
 mod reports;
 mod supervisor;
 
 use files::Resource;
+use lifecycle::{Action, Close, Lifecycle};
 use protocol::{Failure, Format, Kind, Request};
 use reports::{Preview, Source};
 use serde_json::Value;
-use std::sync::{
-    atomic::{AtomicBool, Ordering},
-    Arc,
-};
+use std::sync::Arc;
 use supervisor::Supervisor;
-use tauri::{Manager, RunEvent, State, WebviewWindow};
+use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 
 struct Session {
     host: Arc<Supervisor>,
-    running: AtomicBool,
-    closing: AtomicBool,
+    lifecycle: Lifecycle,
 }
 
 fn bundled(url: &tauri::Url) -> bool {
@@ -66,16 +64,18 @@ async fn request(
     message: Request,
 ) -> Result<Value, Failure> {
     validate(&window)?;
-    let starting = matches!(message, Request::Start { .. } | Request::Download { .. });
-    let activity = matches!(message, Request::Activity {} | Request::Cancel { .. });
-    let reply = dispatch(state.host.clone(), message).await?;
-    if starting {
-        state.running.store(true, Ordering::Release);
-    } else if activity {
-        let busy = reply["run"]["owned"] == true || reply["download"]["owned"] == true;
-        state.running.store(busy, Ordering::Release);
-    }
-    Ok(reply)
+    let operation = state.lifecycle.begin(Action::from(&message))?;
+    let result = dispatch(state.host.clone(), message).await;
+    operation.observe(&result);
+    result
+}
+
+#[tauri::command]
+fn draft(window: WebviewWindow, state: State<'_, Session>, present: bool) -> Result<(), Failure> {
+    validate(&window)?;
+    // The host needs only this flag. Prompt text stays in the renderer until review.
+    state.lifecycle.set_draft(present);
+    Ok(())
 }
 
 #[tauri::command]
@@ -86,8 +86,10 @@ async fn preview_report(
     format: Format,
 ) -> Result<Preview, Failure> {
     validate(&window)?;
-    let reply = dispatch(state.host.clone(), source.request(format)).await?;
-    Preview::from_reply(reply)
+    let operation = state.lifecycle.begin(Action::Read)?;
+    let result = dispatch(state.host.clone(), source.request(format)).await;
+    operation.observe(&result);
+    Preview::from_reply(result?)
 }
 
 #[tauri::command]
@@ -100,7 +102,10 @@ async fn save_report(
 ) -> Result<bool, Failure> {
     validate(&window)?;
     reports::check_digest(&digest)?;
-    let reply = dispatch(state.host.clone(), source.request(format)).await?;
+    let operation = state.lifecycle.begin(Action::Write)?;
+    let result = dispatch(state.host.clone(), source.request(format)).await;
+    operation.observe(&result);
+    let reply = result?;
     tauri::async_runtime::spawn_blocking(move || {
         let content = Preview::from_reply(reply)?.verify(&digest)?;
         let ext = format.extension();
@@ -139,6 +144,51 @@ fn open_resource(window: WebviewWindow, resource: Resource) -> Result<(), Failur
     })
 }
 
+fn allow_close(app: &AppHandle) -> bool {
+    let Some(window) = app.get_webview_window("main") else {
+        return true;
+    };
+    match window.state::<Session>().lifecycle.close() {
+        Close::Allow => true,
+        Close::Wait => false,
+        Close::Confirm { active, draft } => {
+            let owner = window.clone();
+            let mut note = String::new();
+            if active {
+                note.push_str("Meridian will stop its active operation. Saved trials stay in history. Ollama may keep working briefly.");
+            }
+            if draft {
+                if active {
+                    note.push_str("\n\n");
+                }
+                note.push_str("Your unsaved draft will be lost when this window closes.");
+            }
+            let leave = if active {
+                "Stop and close"
+            } else {
+                "Discard and close"
+            };
+            window
+                .dialog()
+                .message(note)
+                .title("Close Meridian?")
+                .parent(&window)
+                .buttons(MessageDialogButtons::OkCancelCustom(
+                    leave.into(),
+                    "Keep working".into(),
+                ))
+                .show(move |confirmed| {
+                    let state = owner.state::<Session>();
+                    state.lifecycle.confirm(confirmed);
+                    if confirmed && owner.destroy().is_err() {
+                        state.lifecycle.confirm(false);
+                    }
+                });
+            false
+        }
+    }
+}
+
 fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -149,44 +199,43 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri::plugin::Builder::<tauri::Wry>::new("navigation")
-            .on_navigation(|view, url| view.label() == "main" && navigation(url)).build())
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry>::new("navigation")
+                .on_navigation(|view, url| view.label() == "main" && navigation(url))
+                .build(),
+        )
         .setup(|app| {
             let root = app.path().resource_dir()?.join("resources").join("worker");
             app.manage(Session {
                 host: Arc::new(Supervisor::new(root)),
-                running: AtomicBool::new(false), closing: AtomicBool::new(false),
+                lifecycle: Lifecycle::default(),
             });
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested {api,..} = event {
-                let state = window.state::<Session>();
-                if state.running.load(Ordering::Acquire) {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if !allow_close(window.app_handle()) {
                     api.prevent_close();
-                    if state.closing.swap(true, Ordering::AcqRel) {
-                        return;
-                    }
-                    let owner = window.clone();
-                    window.dialog().message("The active operation will stop. Saved trials will stay in history. Ollama may keep working briefly.")
-                        .title("Close Meridian?").parent(window)
-                        .buttons(MessageDialogButtons::OkCancelCustom("Stop and close".into(),"Keep working".into()))
-                        .show(move |confirmed| {
-                            owner.state::<Session>().closing.store(false, Ordering::Release);
-                            if confirmed {
-                                let _ = owner.destroy();
-                            }
-                        });
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![request, preview_report, save_report, open_resource])
+        .invoke_handler(tauri::generate_handler![
+            request,
+            preview_report,
+            save_report,
+            draft,
+            open_resource
+        ])
         .build(tauri::generate_context!())
         .expect("Unable to start the Meridian desktop host");
-    app.run(|app, event| {
-        if matches!(event, RunEvent::Exit) {
-            app.state::<Session>().host.shutdown();
+    app.run(|app, event| match event {
+        RunEvent::ExitRequested { api, .. } => {
+            if !allow_close(app) {
+                api.prevent_exit();
+            }
         }
+        RunEvent::Exit => app.state::<Session>().host.shutdown(),
+        _ => {}
     });
 }
 

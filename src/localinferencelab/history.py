@@ -234,8 +234,15 @@ class History:
         """Only offer recovery if the newest reservation ended before completion."""
         with self._connect(write=True) as db:
             self._recover(db)
-            row = db.execute("SELECT id, status FROM runs ORDER BY rowid DESC LIMIT 1").fetchone()
-        return row[0] if row and row[1] in ("cancelled", "interrupted") else None
+            row = db.execute("SELECT id, status, report FROM runs ORDER BY rowid DESC LIMIT 1").fetchone()
+        if not row or row[1] not in ("cancelled", "interrupted"):
+            return None
+        # Older reservations without a plan can still appear in Results. Do
+        # not let an optional progress notice keep the whole desktop offline.
+        report = json.loads(row[2])
+        if any(type(report.get(k)) is not int or report[k] < 1 for k in ("prompt_count", "repeats")):
+            return None
+        return row[0]
 
     def job_state(self, run_id: str) -> dict | None:
         with self._connect(write=True) as db:

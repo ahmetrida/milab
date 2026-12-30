@@ -188,6 +188,11 @@ impl Supervisor {
             )
         })?;
         if slot.is_none() {
+            // After a lost reply only an explicit, read-only handshake can create
+            // a new session. Queued work must not cross this boundary.
+            if !matches!(request, Request::Hello {}) {
+                return Err(Failure::worker());
+            }
             *slot = Some(Worker::launch(verified_command(&self.root)?)?);
         }
         let result = slot.as_mut().ok_or_else(Failure::worker)?.ask(request);
@@ -234,6 +239,73 @@ mod tests {
         let before = integrity::fingerprint(folder.path()).unwrap();
         fs::write(folder.path().join("lib"), b"extra").unwrap();
         assert_ne!(integrity::fingerprint(folder.path()).unwrap(), before);
+    }
+
+    #[test]
+    fn a_lost_worker_cannot_be_replaced_by_a_pending_action() {
+        let host = Supervisor::new(PathBuf::from("invalid"));
+        for action in [
+            Request::Activity {},
+            Request::Start {
+                review_id: "a".repeat(32),
+            },
+            Request::Connect {
+                terms: true,
+                usage: true,
+            },
+        ] {
+            assert!(matches!(
+                host.ask(action),
+                Err(Failure {
+                    kind: Kind::Worker,
+                    ..
+                })
+            ));
+        }
+        assert!(host.worker.lock().unwrap().is_none());
+        assert!(matches!(
+            host.ask(Request::Hello {}),
+            Err(Failure {
+                kind: Kind::Integrity,
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn a_dead_child_is_discarded_without_replaying_commands() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/worker");
+        let mut command = verified_command(&root).unwrap();
+        for key in ["HOME", "LOCALAPPDATA", "USERPROFILE", "XDG_DATA_HOME"] {
+            command.env(key, folder.path());
+        }
+        let mut child = Worker::launch(command).unwrap();
+        child.ask(Request::Hello {}).unwrap();
+        child.child.kill().unwrap();
+        child.child.wait().unwrap();
+        let host = Supervisor {
+            root,
+            worker: Mutex::new(Some(child)),
+        };
+        assert!(matches!(
+            host.ask(Request::Activity {}),
+            Err(Failure {
+                kind: Kind::Worker,
+                ..
+            })
+        ));
+        assert!(host.worker.lock().unwrap().is_none());
+        assert!(matches!(
+            host.ask(Request::Start {
+                review_id: "a".repeat(32)
+            }),
+            Err(Failure {
+                kind: Kind::Worker,
+                ..
+            })
+        ));
+        assert!(host.worker.lock().unwrap().is_none());
     }
 
     #[test]

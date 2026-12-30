@@ -107,6 +107,9 @@ class Desktop:
             fields(args)
             # Reopen saved evidence only. A new worker never inherits control of a
             # previous session, a pending approval or its connection to Ollama.
+            self.pending = None
+            self.deletion = None
+            self.connected = False
             if self.last_run is None:
                 self.last_run = self.history.latest_stopped_run()
             if self.last_download is None:
