@@ -1,6 +1,7 @@
 """Best-effort local hardware and model storage observations."""
 
 import csv
+from datetime import datetime, timezone
 import os
 from pathlib import Path
 import platform
@@ -12,6 +13,56 @@ from .preflight import host_memory, processor_name
 
 MIB = 1024 ** 2
 GIB = 1024 ** 3
+
+
+def byte_count(value: object) -> int | None:
+    """Keep genuine zeros and omit counters a desktop number cannot represent exactly."""
+    return value if type(value) is int and 0 <= value < 2**53 else None
+
+
+def allocation_bytes(total: object, vram: object) -> tuple[int | None, int | None]:
+    size, graphics = byte_count(total), byte_count(vram)
+    if size is not None and graphics is not None and graphics > size:
+        return None, None
+    return size, graphics
+
+
+def _observation_time(value: object) -> str | None:
+    if isinstance(value, str) and len(value) <= 40:
+        try:
+            stamp = datetime.fromisoformat(value)
+            if stamp.tzinfo is not None:
+                return stamp.astimezone(timezone.utc).isoformat()
+        except (OverflowError, ValueError):
+            pass
+    return None
+
+
+def run_memory(report: dict) -> dict:
+    """Project saved evidence for a single local result, without consulting the current host."""
+    evidence = {
+        "available_bytes": byte_count(report.get("preflight_available_ram_bytes")),
+        "preflight_at": _observation_time(report.get("preflight_checked_at")),
+        "resident_bytes": None, "vram_bytes": None, "runtime_at": None,
+    }
+    if report.get("observe_runtime") is False:
+        return {**evidence, "state": "off"}
+    snapshot = report.get("runtime_observation")
+    if not isinstance(snapshot, dict):
+        state = report.get("runtime_check")
+        return {**evidence, "state": state if state in ("unavailable", "unmatched") else "not_recorded"}
+    digest = report.get("model_digest")
+    if (snapshot.get("source") != "ollama_ps_after_trials"
+            or report.get("model_identity") != "matched_at_start_and_end"
+            or not isinstance(digest, str) or not digest.strip()):
+        return {**evidence, "state": "unverified"}
+    size, graphics = allocation_bytes(snapshot.get("resident_bytes"), snapshot.get("vram_bytes"))
+    flag = snapshot.get("vram_reported")
+    if graphics is not None and flag is not None and flag is not (graphics > 0):
+        graphics = None
+    return {**evidence, "resident_bytes": size, "vram_bytes": graphics,
+            "runtime_at": _observation_time(snapshot.get("observed_at")),
+            "state": "recorded" if size is not None and graphics is not None else "incomplete"}
 
 
 def _gpu_readings() -> tuple[list[dict], str]:

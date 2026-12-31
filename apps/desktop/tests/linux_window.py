@@ -79,6 +79,10 @@ def check(home: Path):
             assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
             assert db.execute("SELECT count(*) FROM runs").fetchone() == (0,)
         print("The bundled UI opened the packaged worker and an empty history.", flush=True)
+        click('button[aria-label="View device details"]')
+        device = send("GET", element("dialog[open]") + "/text")
+        assert "Available memory" in device and "Refresh readings" in device
+        click('dialog[open] button[aria-label="Close dialog"]')
         click(".launch button.primary")
         assert not send("GET", element("dialog[open] input#terms") + "/selected")
         assert not send("GET", element("dialog[open] input#usage") + "/selected")
@@ -129,6 +133,12 @@ def check(home: Path):
         print("The native window prepared a draft without starting or replacing a run.", flush=True)
 
         reference, candidate = exact_checks(history)
+        click('[data-focus="nav-results"]')
+        click(f'.main-record[data-focus="result-{reference}"]')
+        click("details:has(.readings) > summary")
+        readings = send("GET", element("details[open] .readings") + "/text")
+        assert "422 MB" in readings and "0 bytes" in readings and "Time unavailable" in readings
+        print("Saved model allocation and zero VRAM reopened offline without inventing a time.", flush=True)
         click('[data-focus="nav-compare"]')
         for slot, (run_id, limit) in enumerate(((reference, "128 tokens"), (candidate, "1 token")), 1):
             row = f'.main-record[data-focus="result-{run_id}"]'

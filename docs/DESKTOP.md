@@ -88,6 +88,14 @@ Hardware fit is advisory. For five minutes after a reading, the short-context sc
 
 Old or invalid timestamps suppress automatic suggestions and show **Unverified**. A worker clock up to one second ahead is treated as current to allow for rounding. A clock correction cannot extend the five-minute timer. Expiry itself makes no runtime request. Choose **Check fit** in the Lab or open a model's fit label in the Library to refresh. A new reading cannot prove which device Ollama will use or guarantee that a workload fits.
 
+## Reading the memory evidence from a benchmark
+
+Open a saved result in **Benchmark Results** and expand **Memory readings for this run**. This view works offline and uses only the saved record. **Before testing** shows available system RAM from the startup check for that run. **After the trials** shows the loaded model size and VRAM allocation reported by Ollama when **Record a runtime snapshot** was enabled. Meridian records the time each check returned. Older results can have values without those times.
+
+The after-trial check uses the existing local `/api/ps` request. It requires a single matching tag and digest. The local view also checks the saved source and identity at both ends of the run. A reported zero is distinct from an absent value. Conflicting sizes, such as a VRAM allocation larger than the total size, are withheld. Stopping a benchmark can prevent this check. A missing snapshot leaves saved trials intact.
+
+The two checks answer different questions. Available RAM describes the whole host. The reported model size can include VRAM, so adding them double-counts memory. A single snapshot cannot establish peak usage, per-trial placement, GPU utilisation or power. Observation times and amounts stay out of HTML, CSV and JSON reports. The existing public context and VRAM allocation flag remain available for comparison when supported.
+
 ## Checking an interrupted model download
 
 Open the last transfer in **Model Library** and refresh the installed list. The transfer record describes what Meridian observed. The current model check compares the installed digest with the current catalogue. If they match, there is no need to download again. If the tag has a different identity, inspect the source before use. The original transfer record stays unchanged.

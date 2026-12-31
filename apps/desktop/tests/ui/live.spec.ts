@@ -29,7 +29,15 @@ test('reviews a real model, saves evidence and stops a second run in place', asy
   await expect(page.locator('.observations dd').first()).toHaveText('9 of 9', { timeout: 160000 })
   await button('Open results').click()
   await expect(page.getByText('9 of 9 measured requests completed.', { exact: false })).toBeVisible()
+  await expect(page.locator('#rail [aria-current="page"]')).toHaveAccessibleName('Benchmark Results')
   await screenshot(page, 'results')
+  const memory = page.getByText('Memory readings for this run', { exact: true })
+  await memory.click()
+  await expect(page.getByText('Available RAM', { exact: true })).toBeVisible()
+  await expect(page.getByText(/Memory amounts and observation times stay out/)).toBeVisible()
+  await memory.evaluate((element) => element.parentElement?.scrollIntoView({ block: 'center' }))
+  await screenshot(page, 'run-memory')
+  await memory.click()
   await button('Rename run').click()
   await dialog.getByRole('textbox').fill('Private test <tag> Δ')
   await dialog.getByRole('textbox').press('Enter')
@@ -41,6 +49,9 @@ test('reviews a real model, saves evidence and stops a second run in place', asy
     await expect.poll(() => session.reports.at(-1)?.format).toBe(format.toLowerCase())
     expect(session.reports.at(-1)?.content).not.toContain('"processor":')
     expect(session.reports.at(-1)?.content).not.toContain('Private test')
+    expect(session.reports.at(-1)?.content).not.toMatch(
+      /resident_bytes|vram_bytes|preflight_checked_at|observed_at/
+    )
   }
   expect(JSON.parse(session.reports.at(-1)!.content).samples).toHaveLength(12)
   await page.locator('#rail').getByRole('button', { name: 'Benchmark Lab', exact: true }).click()

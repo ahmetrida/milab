@@ -9,6 +9,7 @@ from .catalogue import MODELS
 from .comparison import COMPARISON_VERSION, LEGACY_COMPARISON_VERSION, LEGACY_RATE_NOTE, SUPPORTED_METHODS, compare_runs
 from .comparison_reports import comparison_report
 from .downloads import Downloads
+from .hardware import run_memory
 from .history import History
 from .jobs import Jobs
 from .library import inventory, snapshot
@@ -146,7 +147,8 @@ class Desktop:
             return self.saved_action(op, args)
         if op == "detail":
             fields(args, "id")
-            return local_view(self.report(args["id"]))
+            report = self.report(args["id"])
+            return {**local_view(report), "memory": run_memory(report)}
         if op == "compare":
             fields(args, "ids")
             return self.compare(args["ids"])

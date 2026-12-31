@@ -256,6 +256,14 @@ export interface Summary extends Entry {
   hardware?: { processor?: string; logical_cpus?: number; machine?: string }
 }
 export interface Result extends Summary {
+  memory: {
+    state: 'off' | 'unavailable' | 'unmatched' | 'not_recorded' | 'unverified' | 'recorded' | 'incomplete'
+    preflight_at: string | null
+    available_bytes: number | null
+    runtime_at: string | null
+    resident_bytes: number | null
+    vram_bytes: number | null
+  }
   samples: Trial[]
   prompt_metrics: {
     prompt_index: number

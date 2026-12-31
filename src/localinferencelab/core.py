@@ -108,6 +108,7 @@ def run(
     if think is not None and (type(think) is not bool or expected_digest is None):
         raise ValueError("Changing thinking requires a reviewed local model.")
     memory = validate_settings(repeats, output_tokens, temperature, seed, context_length, request_timeout, run_timeout)
+    preflight_checked_at = utc_now()
 
     expected = evaluation_answers(preset, prompts, prompt_hash)
     options = {"temperature": temperature, "seed": seed, "num_predict": output_tokens}
@@ -147,6 +148,7 @@ def run(
         "output_token_limit": output_tokens,
         "generation_options": {**options, **controls},
         "preflight_available_ram_bytes": memory,
+        "preflight_checked_at": preflight_checked_at,
         "request_timeout_seconds": request_timeout,
         "run_timeout_seconds": run_timeout,
         "limits": [
@@ -282,12 +284,16 @@ def run(
             if observe_runtime:
                 try:
                     snapshot = request("/api/ps", timeout=min(3, budget()), cancel=stop)
-                    report["runtime_observation"] = runtime_observation(snapshot, model, digest)
+                    observed = runtime_observation(snapshot, model, digest)
+                    if observed is None:
+                        report["runtime_check"] = "unmatched"
+                    else:
+                        report["runtime_observation"] = {**observed, "observed_at": utc_now()}
                 except RunCancelled:
                     raise
                 except RuntimeError:
                     # An unsupported or unavailable snapshot does not discard measured trials.
-                    pass
+                    report["runtime_check"] = "unavailable"
     except (RunCancelled, KeyboardInterrupt):
         if history is None:
             raise
