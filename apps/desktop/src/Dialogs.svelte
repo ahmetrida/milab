@@ -30,6 +30,8 @@
   import { graphicsNote, staleHint } from './readings'
   import { external, refresh, discard, start, download, cancel } from './runtime'
   import Finder from './Finder.svelte'
+  import FitDetails from './FitDetails.svelte'
+  import VariantReview from './VariantReview.svelte'
   import Setup from './Setup.svelte'
   import HistoryDialogs from './HistoryDialogs.svelte'
   import { dismissEdit } from './history'
@@ -252,14 +254,7 @@
           </div>
           <p>{fits(model).hint}</p>
           {#if ui.device}<small>Checked {when(ui.device.observed_at)}</small>{/if}
-          {#if model.estimate}<p class="pad">
-              The short-context estimate of {bytes(model.estimate)} includes model weights and a provisional 384
-              MiB runtime allowance. Longer contexts can need more memory.
-            </p>{/if}
-          <p class="copy">
-            Fit is a starting point. Actual memory use, speed and response quality depend on your workload.
-            Try a short benchmark first.
-          </p>
+          <FitDetails {model} />
           <div class="actions">
             <button class="link" onclick={() => lesson(2)}>Learn about memory</button><button
               class="secondary"
@@ -342,6 +337,7 @@
             <dt>Request · Run time limits</dt>
             <dd>{r.settings.request_timeout}s · {r.settings.run_timeout}s</dd>
           </dl>
+          <VariantReview review={r} />
           {#each r.warnings as warning}<p class="callout warn">{warning}</p>{/each}
           <details>
             <summary>Model digest and prompts</summary><code>{r.digest}</code>
@@ -456,6 +452,7 @@
     }
   }
   dialog.document,
+  dialog.fit,
   dialog.review {
     width: min(752px, calc(100vw - 30px));
   }

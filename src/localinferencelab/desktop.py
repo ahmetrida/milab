@@ -221,8 +221,9 @@ class Desktop:
             self.pending = None
             plan = review(args)
             check_history_space(self.history.path, plan.display["total"])
+            readings = self.history.allocations(plan.display)
             self.pending = plan
-            return plan.display
+            return {**plan.display, "allocations": readings}
         if op == "start":
             fields(args, "review_id")
             key = identifier(args["review_id"])

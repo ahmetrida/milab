@@ -31,6 +31,7 @@ from .preflight import (
     validate_prompts,
 )
 from .workloads import custom_prompt_identity
+from .variants import observed_format
 
 DEFAULT_RUN_TIMEOUT = 1800
 MAX_ELAPSED_TIMEOUT = 7200
@@ -100,6 +101,7 @@ def run(
     observe_runtime: bool = False,
     cold_start: bool = False,
     expected_digest: str | None = None,
+    expected_quant: str | None = None,
     think: bool | None = None,
 ) -> dict:
     validate_prompts(prompts, preset=preset, fingerprint=prompt_hash)
@@ -203,16 +205,16 @@ def run(
             if version is None:
                 raise RuntimeError("Local Ollama returned an invalid version")
             digest = _metadata_text(metadata.get("digest"), 128)
+            details = {}
             if expected_digest is not None:
                 if not digest or digest != expected_digest:
                     raise ValueError("The selected model changed after review. Refresh the library and review it again.")
-                local_capabilities(
-                    model, request("/api/show", {"model": model}, timeout=budget(), cancel=stop),
-                    context=context_length, think=think,
-                )
-            details = metadata.get("details")
-            quantization = details.get("quantization_level") if isinstance(details, dict) else None
-            report.update(model_digest=digest, engine_version=version, quantization=_metadata_text(quantization, 64))
+                details = request("/api/show", {"model": model}, timeout=budget(), cancel=stop)
+                local_capabilities(model, details, context=context_length, think=think)
+            quantization = observed_format(metadata, details)
+            if expected_quant is not None and quantization != expected_quant:
+                raise ValueError("The weight format changed after review. Refresh the library and review it again.")
+            report.update(model_digest=digest, engine_version=version, quantization=quantization)
             if history is not None:
                 history.update(run_id, report)
 

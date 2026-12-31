@@ -79,7 +79,11 @@ def hardware_fit(weights: int | None, machine: dict) -> dict:
     else:
         label, reason = "Not Recommended", ("Available RAM is below the short-context budget. "
                                             "Free memory or try a smaller variant.")
-    return {"estimate": estimate, "fit": label, "reason": reason}
+    return {
+        "estimate": estimate, "fit": label, "reason": reason, "weights": weights,
+        "host_budget": estimate + 768 * MIB if estimate else None,
+        "gpu_budget": estimate + 512 * MIB if estimate else None,
+    }
 
 
 def recommendations(purpose: str, machine: dict) -> list[dict]:

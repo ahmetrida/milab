@@ -8,7 +8,8 @@ from typing import TypedDict
 from uuid import uuid4
 
 from .core import validate_settings
-from .library import inventory, model_digest
+from .library import catalogue, inventory, model_digest
+from .variants import observed_format
 from .ollama import is_local_tag, local_capabilities, request, tag_problem
 from .preflight import parse_prompt_input
 from .workloads import builtins, request_counts
@@ -79,9 +80,13 @@ def review(selection: Selection) -> Review:
     entry = entries.get(model)
     if not entry or model_digest(entry) != digest:
         raise ValueError("This model is missing or has changed. Refresh the library and select it again.")
-    capabilities = local_capabilities(
-        model, request("/api/show", {"model": model}, timeout=5), context=context, think=think,
-    )
+    details = request("/api/show", {"model": model}, timeout=5)
+    capabilities = local_capabilities(model, details, context=context, think=think)
+    quant = observed_format(entry, details)
+    record = catalogue().get(model)
+    if (record and digest.removeprefix("sha256:") == record["manifest"]
+            and quant and quant != record["quant"]):
+        raise ValueError("The installed format conflicts with the listed digest. Refresh and verify the model.")
     warnings = []
     if capabilities["max_context"] is None:
         warnings.append("The model's maximum context is unknown. Ollama may adjust the request.")
@@ -109,8 +114,10 @@ def review(selection: Selection) -> Review:
     settings = {k: v for k, v in selection.items() if k not in ("custom", "digest")}
     return Review(
         key, monotonic() + 300,
-        {**settings, "prompts": prompts, "prompt_hash": fingerprint, "expected_digest": digest},
+        {**settings, "prompts": prompts, "prompt_hash": fingerprint, "expected_digest": digest,
+         "expected_quant": quant},
         {"review_id": key, "label": label, "model": model, "digest": digest, "version": version,
+         "quant": quant, "available_ram": available,
          "capabilities": capabilities, "warnings": warnings, "keyed": keyed, "prompts": prompts,
          **counts, "maximum_output": counts["total"] * cap, "settings": settings},
     )

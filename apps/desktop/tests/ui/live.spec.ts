@@ -22,6 +22,10 @@ test('reviews a real model, saves evidence and stops a second run in place', asy
   await page.getByRole('button', { name: /Exact Check/ }).click()
   await button('Review benchmark').click()
   await expect(dialog).toContainText('Exact Check V1')
+  await dialog.getByText('Variant and memory history').click()
+  await expect(dialog).toContainText('Reported context limit')
+  await expect(dialog).not.toContainText('Earlier runs on this profile')
+  await dialog.getByText('Variant and memory history').click()
   await screenshot(page, 'review')
   await dialog.getByRole('button', { name: 'Start benchmark' }).click()
   await expect(page.getByText('Measured requests completed')).toBeVisible()
@@ -57,6 +61,12 @@ test('reviews a real model, saves evidence and stops a second run in place', asy
   await page.locator('#rail').getByRole('button', { name: 'Benchmark Lab', exact: true }).click()
   await page.getByRole('button', { name: /Complete benchmark/ }).click()
   await button('Review benchmark').click()
+  await dialog.getByText('Variant and memory history').click()
+  await expect(dialog).toContainText('Available RAM at review')
+  if (await dialog.getByText('Earlier runs on this profile').count()) {
+    await expect(dialog).toContainText('Same context')
+    await screenshot(page, 'prior-context')
+  }
   await dialog.getByRole('button', { name: 'Start benchmark' }).click()
   await expect(page.getByText('Benchmark running', { exact: true })).toBeVisible()
   await button('Model Library').first().click()

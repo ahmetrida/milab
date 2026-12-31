@@ -1,5 +1,11 @@
 import { expect, it } from 'vitest'
-import { inventoryChanges, modelChoice, transferEvidence, verifiedChoice } from '../../src/inventory'
+import {
+  lighterOptions,
+  inventoryChanges,
+  modelChoice,
+  transferEvidence,
+  verifiedChoice
+} from '../../src/inventory'
 
 const local = { tag: 'local:private', digest: 'a'.repeat(64), problem: null }
 const alias = { ...local, tag: 'local:alias' }
@@ -77,4 +83,28 @@ it('requires a usable model with the same tag and recorded digest', () => {
   expect(verifiedChoice([local], local.tag, 'b'.repeat(64))).toBeUndefined()
   expect(verifiedChoice([{ ...local, digest: null }], local.tag, '')).toBeUndefined()
   expect(verifiedChoice([{ ...local, problem: 'unsupported' }], local.tag, local.digest)).toBeUndefined()
+})
+
+it('suggests smaller identified weights for the same task without assuming an installation', () => {
+  const model = { ...writer, tag: 'large', weights: 100, quant: 'Q8_0', downloadable: false }
+  const small = { ...model, tag: 'small', weights: 75, fit: 'Conditional' as const }
+  const remote = { ...model, tag: 'available', local: false, downloadable: true, weights: 50 }
+  const unknown = { ...model, tag: 'unknown', weights: null }
+  const models = [
+    model,
+    unknown,
+    remote,
+    small,
+    { ...small, external: true },
+    { ...small, quant: null },
+    { ...small, problem: 'unverified' },
+    { ...small, fit: 'Unverified' as const },
+    { ...small, weights: 100 },
+    { ...small, tasks: ['Coding'], tag: 'other' },
+    { ...remote, downloadable: false }
+  ]
+  expect(lighterOptions(models, model)).toEqual([small, remote])
+  expect(lighterOptions(models, model, 'Analysis')).toEqual([])
+  expect(lighterOptions(models, unknown)).toEqual([])
+  expect(models[0]).toBe(model)
 })

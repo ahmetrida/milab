@@ -202,7 +202,11 @@
                 </button>{/each}
             </div>
             <div class="wrap">
-              <strong>{modelSize(m)}</strong><button class="link" onclick={() => lesson(3)}>
+              <strong>{modelSize(m)}</strong><button
+                class="link"
+                data-focus="model-format"
+                onclick={() => lesson(3)}
+              >
                 {m.quant || 'Quantisation unknown'}
               </button>
             </div>
@@ -210,7 +214,11 @@
           <div class="pad group">
             <div class="split">
               <h3>On your device</h3>
-              <button class={'pill ' + fit.tone} onclick={() => openDialog('fit', m.tag)}>
+              <button
+                class={'pill ' + fit.tone}
+                aria-label={'Check hardware fit · ' + fit.label}
+                onclick={() => openDialog('fit', m.tag)}
+              >
                 {fit.label}
               </button>
             </div>

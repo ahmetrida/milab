@@ -49,6 +49,10 @@ export interface Model {
   fit: Fit
   reason: string
   estimate: number | null
+  weights: number | null
+  host_budget: number | null
+  gpu_budget: number | null
+  listed_quant: string | null
   problem: string | null
   downloadable: boolean
 }
@@ -99,6 +103,9 @@ export interface Review extends Counts {
   prompts: string[]
   keyed: boolean
   maximum_output: number
+  quant: string | null
+  available_ram: number | null
+  allocations: { context: number; resident: number; graphics: number; observed_at: string }[]
   capabilities: { thinking: boolean; max_context: number | null }
   warnings: string[]
   settings: Settings

@@ -323,3 +323,28 @@ test('a replaced preference never silently switches to the suggested model', asy
   await expect(model).toHaveValue(fallback)
   expect(session.errors).toEqual([])
 })
+
+test('explains a specific format and separate memory budgets without a download', async ({
+  page,
+  session
+}) => {
+  await nav(page, 'Model Library')
+  await page.locator('[data-model="qwen3:4b"]').click()
+  await page.getByRole('button', { name: /Check hardware fit/ }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('qwen3:4b')
+  await expect(dialog).toContainText('Q4_K_M')
+  await expect(dialog).toContainText('Host RAM')
+  await expect(dialog).toContainText('One graphics device')
+  await dialog.getByRole('button', { name: 'How weight formats differ' }).click()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(dialog).toContainText('qwen3:4b')
+  if (process.env.MERIDIAN_SCREENSHOTS)
+    await page.screenshot({ path: process.env.MERIDIAN_SCREENSHOTS + '/fit-options.png' })
+  await page.setViewportSize({ width: 340, height: 690 })
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.model-panel')).toContainText('qwen3:4b')
+  expect(session.network).toEqual([])
+  expect(session.errors).toEqual([])
+})
