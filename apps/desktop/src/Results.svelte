@@ -11,10 +11,10 @@
   import RunMemory from './RunMemory.svelte'
   import Origami from './Origami.svelte'
   let { result: r }: { result: Result } = $props()
-  let page = $state(0)
   let n = $derived(r.samples.length)
   let counts = $derived(trialCounts(r))
   const size = 15
+  let page = $derived(Math.min(ui.trialPage, Math.max(0, Math.ceil(n / size) - 1)))
   function compare() {
     startCompare(r)
   }
@@ -102,7 +102,9 @@
         </div>{/if}
     </div>
     <div class="wrap">
-      <button class="link" onclick={() => lesson(8)}>How grading works<ChevronRight size={16} /></button>
+      <button class="link" data-focus="result-grading" onclick={() => lesson(8)}>
+        How grading works<ChevronRight size={16} />
+      </button>
       {#if r.status === 'complete' && byTag(r.model)?.local && byTag(r.model)?.digest === r.model_digest}<button
           class="link"
           onclick={() => labFor(r.model)}
@@ -115,7 +117,9 @@
   <section class="card stack">
     <div class="split">
       <h2>Response time</h2>
-      <button class="link" onclick={() => lesson(10)}>About speed<ChevronRight size={17} /></button>
+      <button class="link" data-focus="result-speed" onclick={() => lesson(10)}>
+        About speed<ChevronRight size={17} />
+      </button>
     </div>
     <div class="stats">
       <div>
@@ -253,7 +257,7 @@
           </tbody>
         </table>
       </div>
-      <Pager {page} count={Math.ceil(n / size)} change={(p) => (page = p)} />
+      <Pager {page} count={Math.ceil(n / size)} change={(p) => (ui.trialPage = p)} />
     {:else}<p>No trial was saved for this run.</p>{/if}
     <details>
       <summary>Method and limitations</summary>

@@ -44,9 +44,9 @@ def parse_prompt_input(raw: bytes) -> list[str]:
     if len(raw) > MAX_PROMPT_FILE_BYTES:
         raise ValueError("Prompt file exceeds 1 MiB")
     try:
-        items = json.loads(raw)
+        items = json.loads(raw.decode("utf-8-sig"))
     except (ValueError, RecursionError) as exc:
-        raise ValueError("Prompt file must be valid JSON") from exc
+        raise ValueError("Prompt file must be valid JSON encoded as UTF-8") from exc
     validate_prompts(items)
     return items
 

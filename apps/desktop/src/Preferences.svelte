@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Monitor, Sun, Moon, ChevronRight, ArrowUpRight } from '@lucide/svelte'
-  import { ui, prefs, setTheme, openDialog, readDoc, toast, primaryOS } from './store.svelte'
+  import { ui, prefs, setTheme, openDialog, readDoc, toast, primaryOS, defaultsDirty } from './store.svelte'
   import { documents } from './documents'
   import { call, message } from './bridge'
   import { power, refresh, external } from './runtime'
@@ -21,7 +21,6 @@
     ['light', 'Light', Sun],
     ['dark', 'Dark', Moon]
   ] as const
-  let draft = $state({ ...prefs.config })
   let counts = $state<{ runs: number; comparisons: number }>()
   let issue = $state('')
   const activeJob = $derived(ui.jobs?.id)
@@ -54,8 +53,8 @@
     toast(tag ? 'Preferred model saved.' : 'Automatic selection restored.')
   }
   function save() {
-    if (!valid(draft)) return
-    prefs.config = { ...draft }
+    if (!valid(ui.defaultsDraft)) return
+    prefs.config = { ...ui.defaultsDraft }
     toast('Defaults saved for new sessions. Your current test is unchanged.')
   }
 </script>
@@ -166,9 +165,20 @@
       <section class="card stack">
         <h2>Test defaults</h2>
         <p class="copy">Adjust future sessions. The current test keeps its own settings.</p>
-        <Parameters bind:p={draft} forSettings />
+        <Parameters bind:p={ui.defaultsDraft} forSettings />
+        {#if defaultsDirty()}<p role="status" class="small">
+            Unsaved changes stay in this window until you save or discard them.
+          </p>{/if}
         <div class="actions">
-          <button class="primary" disabled={!valid(draft)} onclick={save}>Save defaults</button>
+          {#if defaultsDirty()}<button
+              class="secondary"
+              onclick={() => (ui.defaultsDraft = { ...prefs.config })}
+            >
+              Discard edits
+            </button>{/if}
+          <button class="primary" disabled={!valid(ui.defaultsDraft) || !defaultsDirty()} onclick={save}>
+            Save defaults
+          </button>
         </div>
       </section>
     {:else if ui.setting === 'Privacy and data'}
@@ -192,11 +202,13 @@
             runs. Resetting preferences leaves all history in place.
           </p>
           <strong>Local storage</strong><code>
-            {primaryOS() === 'Windows'
-              ? '%LOCALAPPDATA%\\LocalInferenceLab'
-              : primaryOS() === 'macOS'
-                ? '~/Library/Application Support/LocalInferenceLab'
-                : '$XDG_DATA_HOME/LocalInferenceLab or ~/.local/share/LocalInferenceLab'}
+            {ui.windowsValidation
+              ? '%LOCALAPPDATA%\\MeridianValidation\\LocalInferenceLab'
+              : primaryOS() === 'Windows'
+                ? '%LOCALAPPDATA%\\LocalInferenceLab'
+                : primaryOS() === 'macOS'
+                  ? '~/Library/Application Support/LocalInferenceLab'
+                  : '$XDG_DATA_HOME/LocalInferenceLab or ~/.local/share/LocalInferenceLab'}
           </code>
           <p>
             For a backup, close Meridian and all other LocalInferenceLab sessions before copying the

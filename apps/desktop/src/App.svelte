@@ -28,6 +28,7 @@
     dark,
     motionOff,
     persist,
+    defaultsDirty,
     setTheme,
     readDoc
   } from './store.svelte'
@@ -144,7 +145,13 @@
     }
   })
   let hasDraft = $derived(
-    !!ui.lab.draft || ui.lab.custom.length > 0 || ui.modal === 'rename' || ui.modal === 'saveComparison'
+    defaultsDirty() ||
+      !!ui.lab.draft ||
+      ui.lab.custom.length > 0 ||
+      ui.lab.preview.length > 0 ||
+      ui.lab.reading ||
+      ui.modal === 'rename' ||
+      ui.modal === 'saveComparison'
   )
   $effect(() => {
     let active = true

@@ -122,3 +122,98 @@ test('plans every phase offline and keeps explicit limits separate from temperat
   await expect(plan).toHaveCount(0)
   expect(session.network).toHaveLength(0)
 })
+
+test('each field lesson returns to its input without saving defaults or changing a plan', async ({
+  page,
+  session
+}) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const nav = (name: string) => page.locator('#rail').getByRole('button', { name, exact: true }).click()
+  await nav('Settings')
+  await button('Test defaults').click()
+  const tokens = page.locator('#lab-output_tokens')
+  await tokens.fill('4096')
+  await expect(tokens).toHaveAttribute('aria-invalid', 'true')
+  await expect(button('Save defaults')).toBeDisabled()
+  await tokens.fill('217')
+  await expect.poll(() => session.drafts.at(-1)).toBe(true)
+  for (const [name, target] of [
+    ['Context window', 'lab-context_length'],
+    ['Output limit', 'lab-output_tokens'],
+    ['Measured repeats', 'lab-repeats'],
+    ['Temperature', 'lab-temperature'],
+    ['Seed', 'lab-seed'],
+    ['Request time limit', 'lab-request_timeout'],
+    ['Run time limit', 'lab-run_timeout'],
+    ['Thinking mode', 'reasoning'],
+    ['Record a runtime snapshot', 'snapshot'],
+    ['Include a cold start', 'cold']
+  ]) {
+    await button('Lesson for ' + name).click()
+    await button('Back').click()
+    await expect(page.locator('[data-focus="' + target + '"]')).toBeFocused()
+    await expect(tokens).toHaveValue('217')
+  }
+  await nav('Benchmark Lab')
+  await page.getByText('Advanced settings', { exact: true }).click()
+  await expect(tokens).toHaveValue('128')
+  await nav('Settings')
+  await expect(tokens).toHaveValue('217')
+  await button('Save defaults').click()
+  await expect.poll(() => session.drafts.at(-1)).toBe(false)
+  await tokens.fill('456')
+  await button('Discard edits').click()
+  await expect(tokens).toHaveValue('217')
+  await nav('Benchmark Lab')
+  await expect(tokens).toHaveValue('128')
+  await tokens.fill('29')
+  await button('Lesson for Output limit').click()
+  await button('Back').click()
+  await expect(tokens).toHaveValue('29')
+  await expect(tokens).toBeFocused()
+  expect(session.errors).toEqual([])
+  expect(session.network).toEqual([])
+})
+
+test('import preview, edits and undo stay local across route changes', async ({ page, session }) => {
+  const nav = (name: string) => page.locator('#rail').getByRole('button', { name, exact: true }).click()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await nav('Benchmark Lab')
+  await page.getByText('Review prompts', { exact: false }).first().click()
+  await button('Copy to custom').first().click()
+  const first = page.getByRole('textbox', { name: 'Prompt 1', exact: true })
+  const original = await first.inputValue()
+  await first.fill('Edited copy')
+  await page.getByText('Original prompt 1').click()
+  await button('Restore original').click()
+  await expect(first).toHaveValue(original)
+  const file = page.locator('input[type=file]')
+  const upload = (text: string) =>
+    file.setInputFiles({ name: 'prompts.json', mimeType: 'application/json', buffer: Buffer.from(text) })
+  await upload('[{"p":"x","p":"y"}]')
+  await expect(page.getByText(/Prompt 1 must be valid/)).toBeVisible()
+  const inert = '<img src="https://invalid.example/private-draft" onerror="throw Error()">'
+  await upload(JSON.stringify([inert, 'Last prompt']))
+  await expect(file).toBeDisabled()
+  await nav('Settings')
+  await nav('Benchmark Lab')
+  await expect(page.getByText(inert)).toBeVisible()
+  await page.getByPlaceholder('Write one prompt here…').fill('Typed in parallel')
+  await button('Add prompt').click()
+  await expect(page.getByText(inert)).toBeVisible()
+  await button('Add to draft').click()
+  await expect(file).toBeEnabled()
+  await button('Remove prompt 2').click()
+  await nav('Learning Hub')
+  await nav('Benchmark Lab')
+  await button('Undo removal').click()
+  await expect(page.getByRole('textbox', { name: 'Prompt 2', exact: true })).toHaveValue(
+    'Typed in parallel'
+  )
+  await expect(page.getByRole('textbox', { name: 'Prompt 3', exact: true })).toHaveValue(inert)
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toMatch(
+    /private-draft|Typed in parallel/
+  )
+  expect(session.errors).toEqual([])
+  expect(session.network).toEqual([])
+})

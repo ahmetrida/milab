@@ -6,11 +6,26 @@ from unittest.mock import patch
 
 from localinferencelab.core import load_prompts, run
 from localinferencelab.ollama import generation_sample, installed_models
-from localinferencelab.preflight import MAX_PROMPT_FILE_BYTES, check_export_space
+from localinferencelab.preflight import MAX_PROMPT_FILE_BYTES, check_export_space, parse_prompt_input
 from localinferencelab.reports import save_report
 
 
 class CoreTests(unittest.TestCase):
+    def test_prompt_import_requires_flat_utf8_text_and_handles_nesting(self):
+        text = '["<img src=x>", "🌟"]'
+        self.assertEqual(parse_prompt_input(text.encode("utf-8-sig")), ["<img src=x>", "🌟"])
+        invalid = [
+            b'["\xff"]',
+            b'["\\udcff"]',
+            b"[" * 5000 + b"]" * 5000,
+            b'[{"text":"first","text":"second"}]',
+            b'[["nested"]]',
+            *(text.encode(key) for key in ("utf-16", "utf-32", "utf-16le", "utf-32be")),
+        ]
+        for raw in invalid:
+            with self.subTest(prefix=raw[:16]), self.assertRaises(ValueError):
+                parse_prompt_input(raw)
+
     def test_prompt_validation_and_hash(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "prompts.json"

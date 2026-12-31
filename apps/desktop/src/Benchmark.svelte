@@ -15,6 +15,7 @@
     ui,
     prefs,
     byTag,
+    pendingPrompts,
     browse,
     go,
     openDialog,
@@ -269,6 +270,11 @@
         {#if lab.mode === 'custom' && lab.draft.trim()}<p class="callout warn">
             Add the unfinished prompt to the list or clear its text to continue.
           </p>{/if}
+        {#if lab.mode === 'custom' && (lab.reading || lab.preview.length)}
+          <p class="callout warn">
+            {lab.reading ? 'Reading your prompt list…' : 'Add or discard the import preview before review.'}
+          </p>
+        {/if}
         {#if lab.error}<p class="callout error" role="alert">{lab.error}</p>{/if}
         <div class="group buttons">
           {#if ui.jobs}<button class="primary" onclick={() => go('work', true)}>
@@ -292,7 +298,7 @@
                 !count ||
                 ui.working ||
                 !valid(lab.params) ||
-                (lab.mode === 'custom' && !!lab.draft.trim())}
+                pendingPrompts()}
             >
               {#if ui.working}<LoaderCircle class="spin" size={17} />Checking…{:else}Review benchmark<ArrowRight
                   size={18}

@@ -66,8 +66,16 @@ export function saveName(title: string) {
 
 export function openSaved(item: SavedComparison) {
   return runAction(async () => {
+    const nav = ui.navigation
+    const selection = ui.selected.map((r) => r.run_id).join()
     const current = await call('open_comparison', { id: item.id })
-    if (ui.route !== 'compare') return
+    if (
+      ui.route !== 'compare' ||
+      nav !== ui.navigation ||
+      ui.modal ||
+      selection !== ui.selected.map((r) => r.run_id).join()
+    )
+      return
     ui.group = current.saved
     ui.comparison = current.comparison
     ui.selected = [...current.comparison.runs]
@@ -79,10 +87,10 @@ export function openSaved(item: SavedComparison) {
 }
 
 export function reviewDelete(kind: RecordKind, id: string) {
-  const route = ui.route
+  const nav = ui.navigation
   return runAction(async () => {
     const view = await call('review_delete', { kind, id })
-    if (ui.route !== route) {
+    if (ui.navigation !== nav || ui.modal) {
       await call('discard_delete', { token: view.token })
       return
     }

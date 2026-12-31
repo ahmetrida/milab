@@ -384,14 +384,16 @@
           <HistoryDialogs />
         {:else if ui.modal === 'reset'}
           <p>
-            This resets appearance, lesson progress, agreements, model preference and future test defaults.
-            Your current test settings, saved runs and installed models will stay intact.
+            This resets appearance, lesson progress, agreements, model preference and future test defaults,
+            including unsaved edits to those defaults. Your current test settings, saved runs and installed
+            models will stay intact.
           </p>
           <div class="actions">
             <button class="secondary" onclick={dismiss}>Cancel</button><button
               class="danger"
               onclick={() => {
                 Object.assign(prefs, freshPreferences())
+                ui.defaultsDraft = { ...prefs.config }
                 ui.setupTerms = ui.setupUse = false
                 ui.answers = {}
                 ui.sliders = {}

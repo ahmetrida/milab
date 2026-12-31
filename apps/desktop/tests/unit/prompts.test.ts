@@ -32,3 +32,14 @@ describe('custom workload import', () => {
     ])
   })
 })
+
+it('allows a UTF-8 marker and rejects nested structures, duplicate objects and other encodings', async () => {
+  for (const source of [
+    '['.repeat(5000) + ']'.repeat(5000),
+    '[{"a":1,"a":2}]',
+    '[["x"]]',
+    new Uint8Array([0xff, 0xfe, 91, 0, 34, 0, 65, 0, 34, 0, 93, 0])
+  ])
+    await expect(readPrompts(new File([source], 'input.json'))).rejects.toThrow()
+  await expect(readPrompts(new File(['\ufeff["🌟"]'], 'input.json'))).resolves.toEqual(['🌟'])
+})

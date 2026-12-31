@@ -117,6 +117,7 @@ export const ui = $state({
   reduce: osMotion.matches,
   section: 'home',
   route: 'home',
+  navigation: 0,
   notice: '',
   modal: '' as Modal,
   parameter: '',
@@ -147,6 +148,7 @@ export const ui = $state({
   records: [] as Entry[],
   history: null as HistoryPage | null,
   resultQuery: '',
+  trialPage: 0,
   resultOffset: 0,
   resultOrder: 'newest' as Order,
   resultStatus: 'all' as RunStatus,
@@ -182,6 +184,11 @@ export const ui = $state({
     params: { ...prefs.config },
     advanced: false,
     custom: [] as string[],
+    originals: [] as (string | null)[],
+    removed: null as { index: number; text: string; original: string | null } | null,
+    preview: [] as string[],
+    reading: false,
+    promptIssue: '',
     draft: '',
     promptPage: 0,
     changed: prefs.config.output_tokens !== defaults.output_tokens,
@@ -191,6 +198,7 @@ export const ui = $state({
   workloads: [] as Workload[],
   review: null as Review | null,
   setting: 'Appearance',
+  defaultsDraft: { ...prefs.config },
   lesson: 0,
   guide: 0,
   step: 0,
@@ -201,6 +209,10 @@ export const ui = $state({
   guideModel: 0,
   guideOS: ''
 })
+export const defaultsDirty = () =>
+  (Object.keys(defaults) as (keyof typeof defaults)[]).some((k) => ui.defaultsDraft[k] !== prefs.config[k])
+export const pendingPrompts = () =>
+  ui.lab.mode === 'custom' && (!!ui.lab.draft.trim() || ui.lab.reading || ui.lab.preview.length > 0)
 export const motionOff = () => prefs.quiet || ui.reduce
 export const dark = () => (prefs.theme === 'system' ? ui.theme : prefs.theme === 'dark')
 export const primaryOS = () => (ui.device?.os === 'Darwin' ? 'macOS' : ui.device?.os || 'Unavailable')
@@ -256,6 +268,7 @@ export function closeDialog(all = false) {
 }
 
 interface Position {
+  info?: { name: 'device' | 'fit'; parameter: string }
   route: string
   section: string
   y: number
@@ -274,17 +287,27 @@ function focusPage(y = 0, key = '') {
       : null
     ;(target || document.getElementById('routeTitle'))?.focus({ preventScroll: true })
     window.scrollTo({ top: y, behavior: 'instant' })
+    if (target) {
+      const bounds = target.getBoundingClientRect()
+      if (bounds.top < 80 || bounds.bottom > innerHeight)
+        target.scrollIntoView({ block: 'center', behavior: 'instant' })
+    }
   })
 }
-export function go(route: string, sub = false, restore = false) {
+export function go(route: string, sub = false, restore = false, returnFocus = '') {
   if (!Object.hasOwn(names, route)) return
+  ui.navigation++
   scroll.set(ui.route, scrollY)
   if (sub && ui.route !== route) {
     trail.push({
       route: ui.route,
       section: ui.section,
       y: scrollY,
-      focus: (document.activeElement as HTMLElement)?.dataset.focus || '',
+      focus: returnFocus || (document.activeElement as HTMLElement)?.dataset.focus || '',
+      info:
+        route === 'lesson' && (ui.modal === 'device' || ui.modal === 'fit')
+          ? { name: ui.modal, parameter: ui.parameter }
+          : undefined,
       lesson: ui.lesson,
       guide: ui.guide,
       step: ui.step,
@@ -308,6 +331,7 @@ export function back() {
     return
   }
   closeDialog(true)
+  ui.navigation++
   ui.route = last.route
   ui.section = last.section
   ui.lesson = last.lesson
@@ -315,6 +339,7 @@ export function back() {
   ui.step = last.step
   ui.activeId = last.activeId
   focusPage(last.y, last.focus)
+  if (last.info) openDialog(last.info.name, last.info.parameter)
 }
 export function chooseTask(i: number) {
   ui.task = i
@@ -328,8 +353,8 @@ export function browse(task = -1, tag = '') {
   ui.expanded = tag
   go('library')
 }
-export function lesson(i: number) {
-  go('lesson', true)
+export function lesson(i: number, returnFocus = '') {
+  go('lesson', true, false, returnFocus)
   ui.lesson = i
 }
 export function guide(i: number) {
@@ -342,7 +367,10 @@ export function report(source: ReportSource) {
   go('report', true)
 }
 export function detail(id: string) {
-  if (ui.result?.run_id !== id) ui.result = null
+  if (ui.result?.run_id !== id) {
+    ui.result = null
+    ui.trialPage = 0
+  }
   go('details', true)
   // The return trail keeps the opener, including the Lab and Overview.
   ui.section = 'results'

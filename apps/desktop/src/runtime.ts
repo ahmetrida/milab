@@ -9,7 +9,8 @@ import {
   toast,
   openDialog,
   closeDialog,
-  primaryOS
+  primaryOS,
+  pendingPrompts
 } from './store.svelte'
 import { suggestModel, workloadId } from './models'
 import { inventoryChanges, verifiedChoice } from './inventory'
@@ -294,7 +295,7 @@ export async function refresh() {
   })
 }
 export async function review() {
-  if (ui.checkingModels || ui.checkingActivity) return
+  if (ui.checkingModels || ui.checkingActivity || pendingPrompts()) return
   if (!ui.online) {
     openDialog('setup')
     return
@@ -306,14 +307,29 @@ export async function review() {
   }
   ui.lab.error = ''
   await runAction(async () => {
-    const preset = workloadId()
-    ui.review = await call('review', {
+    const navigation = ui.navigation
+    const request = () => ({
       ...ui.lab.params,
-      preset,
-      model: model.tag,
-      digest: model.digest!,
-      custom: preset ? [] : [...ui.lab.custom]
+      preset: workloadId(),
+      model: ui.lab.model,
+      digest: ui.lab.digest,
+      custom: ui.lab.mode === 'custom' ? [...ui.lab.custom] : []
     })
+    const plan = request()
+    const approval = await call('review', plan)
+    if (
+      navigation !== ui.navigation ||
+      ui.modal ||
+      !ui.online ||
+      pendingPrompts() ||
+      JSON.stringify(plan) !== JSON.stringify(request())
+    ) {
+      void call('discard', { review_id: approval.review_id }).catch(() => {})
+      if (ui.route === 'lab')
+        ui.lab.error = 'The plan changed during review. Review the current settings again.'
+      return
+    }
+    ui.review = approval
     openDialog('review')
   })
   if (ui.problem && !ui.modal) {
