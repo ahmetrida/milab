@@ -130,6 +130,7 @@ export const ui = $state({
   setupTerms: false,
   setupUse: false,
   device: null as Device | null,
+  readingsStale: true,
   models: [] as DisplayModel[],
   inventory: [] as DisplayModel[],
   checkingModels: false,

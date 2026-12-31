@@ -84,7 +84,8 @@
 </script>
 
 {#snippet availability(m: DisplayModel)}
-  {#if m.local}<span class="pill good"><Check size={14} />Installed</span>
+  {#if m.local && ui.readingsStale}<span class="pill">Previously listed</span>
+  {:else if m.local}<span class="pill good"><Check size={14} />Installed</span>
   {:else if m.downloadable}<span class="pill lilac">Direct download</span>
   {:else}<span class="pill">External source</span>{/if}
 {/snippet}
@@ -209,9 +210,11 @@
           <div class="pad group">
             <div class="split">
               <h3>On your device</h3>
-              <button class={'pill ' + fit.tone} onclick={() => openDialog('fit', m.tag)}>{m.fit}</button>
+              <button class={'pill ' + fit.tone} onclick={() => openDialog('fit', m.tag)}>
+                {fit.label}
+              </button>
             </div>
-            <p>{m.reason}</p>
+            <p>{fit.hint}</p>
             <button class="link left" onclick={() => openDialog('device')}>
               Device details <ChevronRight size={16} />
             </button>
@@ -230,7 +233,13 @@
         <details>
           <summary>Identity and source</summary>
           <div class="group tight">
-            <span class="small">{m.local ? 'Installed SHA-256' : 'Listed SHA-256'}</span><code>
+            <span class="small">
+              {!m.local
+                ? 'Listed SHA-256'
+                : ui.readingsStale
+                  ? 'Last observed SHA-256'
+                  : 'Installed SHA-256'}
+            </span><code>
               {m.local ? m.digest || 'Unavailable' : m.manifest}
             </code>
             {#if m.changed}<p>Listed digest</p>
@@ -290,7 +299,7 @@
         </div>
         <p>{m.note}</p>
         <div class="row bottom">
-          <span class={'pill ' + fits(m).tone}>{m.fit}</span><span class="arrow">
+          <span class={'pill ' + fits(m).tone}>{fits(m).label}</span><span class="arrow">
             <ChevronRight size={18} />
           </span>
         </div>

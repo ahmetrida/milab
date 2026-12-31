@@ -27,6 +27,37 @@ test('opens the offline overview and all seven workspace destinations', async ({
   }
 })
 
+test('keeps device labels readable and refreshes offline at narrow widths', async ({ page, session }) => {
+  const details = page.getByRole('button', { name: 'View device details' })
+  await expect(details).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const processor = page.getByText('Processor', { exact: true })
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 640 })
+    await expect
+      .poll(() =>
+        processor.evaluate((label) => {
+          const range = document.createRange()
+          range.selectNodeContents(label)
+          return range.getClientRects().length
+        })
+      )
+      .toBe(1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+  await details.click()
+  const dialog = page.getByRole('dialog')
+  const refresh = dialog.getByRole('button', { name: 'Refresh readings' })
+  await expect(dialog).toContainText('Available memory')
+  await refresh.click()
+  await expect(refresh).toBeEnabled()
+  await expect(dialog).not.toContainText('readings are out of date')
+  await expect(dialog).toContainText('Checked')
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  expect(session.network).toEqual([])
+  expect(session.errors).toEqual([])
+})
+
 test('labels the isolated Windows test build throughout setup and navigation', async ({ page }) => {
   const profile = await mkdtemp(path.join(tmpdir(), 'meridian-ui-'))
   let session: Awaited<ReturnType<typeof launch>> | undefined

@@ -80,6 +80,14 @@ Ollama 0.40.26 can list a literal tag ending in `:local` yet resolve it to the s
 
 Automatic selection considers identified, installed variants with a **Recommended** fit. A task benchmark also requires a match in the task list. Among matches the smaller variant comes first. This is a starting point for testing. A verified preference takes precedence, with a warning if task or fit evidence is missing. When memory appears insufficient, choose manually after checking the device. Changing tasks keeps manual selections and models copied from earlier results.
 
+## Checking device readings and fit
+
+On **Overview**, open **Your device** to inspect the timestamp, the last physical memory readings, model drive estimate and individual NVIDIA devices. **Refresh readings** works offline. While connected it checks the local model list too. A missing NVIDIA tool, a timeout and incomplete readings have different explanations. Free memory greater than a device's total is discarded. A missing reading cannot establish that the device is absent.
+
+Hardware fit is advisory. For five minutes after a reading, the short-context screen uses the listed weight size, a provisional 384 MiB allowance and a separate reserve of 512 MiB on one NVIDIA device or 768 MiB in system RAM. The two pools are evaluated separately. A limited Linux memory group can make the estimate uncertain. Its usage includes cache and the service can run under a different limit. A context above the 4,096-token default gets a separate warning at review.
+
+Old or invalid timestamps suppress automatic suggestions and show **Unverified**. A worker clock up to one second ahead is treated as current to allow for rounding. A clock correction cannot extend the five-minute timer. Expiry itself makes no runtime request. Choose **Check fit** in the Lab or open a model's fit label in the Library to refresh. A new reading cannot prove which device Ollama will use or guarantee that a workload fits.
+
 ## Checking an interrupted model download
 
 Open the last transfer in **Model Library** and refresh the installed list. The transfer record describes what Meridian observed. The current model check compares the installed digest with the current catalogue. If they match, there is no need to download again. If the tag has a different identity, inspect the source before use. The original transfer record stays unchanged.

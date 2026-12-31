@@ -135,6 +135,11 @@
             The preference is used on the next connection if the installed digest still matches.
           </small>
         </label>
+        {#if ui.online && ui.readingsStale}
+          <p class="callout warn" role="status">
+            Refresh inventory to check which models are still available.
+          </p>
+        {/if}
         {#if prefs.defaultModel && !selected}
           <div class="group tight">
             <p class="callout warn">

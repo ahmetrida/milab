@@ -103,6 +103,16 @@ class DesktopTests(unittest.TestCase):
 
     @patch("localinferencelab.planning.inventory", return_value=INVENTORY)
     @patch("localinferencelab.planning.request", return_value={"capabilities": ["completion", "thinking"]})
+    def test_long_context_warning_distinguishes_fit_from_an_actual_request(self, show, inventory):
+        self.app.connected = True
+        for context, warning in ((4096, False), (8192, True)):
+            preview = self.app.execute("review", {**PLAN, "context_length": context})
+            self.assertEqual(any("short-context fit" in s for s in preview["warnings"]), warning)
+            self.assertEqual(preview["settings"]["context_length"], context)
+        self.assertEqual(self.history.list(), [])
+
+    @patch("localinferencelab.planning.inventory", return_value=INVENTORY)
+    @patch("localinferencelab.planning.request", return_value={"capabilities": ["completion", "thinking"]})
     def test_review_is_single_use_and_cannot_be_modified_at_start(self, show, inventory):
         self.app.connected = True
         preview = self.app.execute("review", PLAN)

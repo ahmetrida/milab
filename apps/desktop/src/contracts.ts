@@ -27,6 +27,8 @@ export interface Device {
   cpu: string | null
   ram_total: number | null
   ram_available: number | null
+  group_memory: { limit: number; usage: number } | null
+  gpu_status: 'reported' | 'partial' | 'unavailable' | 'not_found' | 'error'
   disk_free: number | null
   observed_at: string
   gpus: { name: string; total: number; free: number }[]

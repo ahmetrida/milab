@@ -42,6 +42,7 @@
   import Dialogs from './Dialogs.svelte'
   import { initialize, power, stopWatching, watch } from './runtime'
   import { protectDraft } from './bridge'
+  import { readingLifetime } from './readings'
   import logo from '../assets/meridian.svg'
   let rail: HTMLElement, navToggle: HTMLButtonElement, timer: ReturnType<typeof setTimeout>
   let command = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
@@ -119,6 +120,29 @@
     root.classList.toggle('drawer-open', ui.drawer)
   })
   $effect(() => persist())
+  $effect(() => {
+    const observed = ui.device?.observed_at
+    const remaining = readingLifetime(observed)
+    if (!remaining) {
+      ui.readingsStale = true
+      return
+    }
+    // A resumed window may have missed its timer. Neither focus nor a clock
+    // correction can extend the original deadline or revive an old reading.
+    const timer = setTimeout(() => {
+      ui.readingsStale = true
+    }, remaining)
+    const check = () => {
+      if (!readingLifetime(observed)) ui.readingsStale = true
+    }
+    window.addEventListener('focus', check)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('focus', check)
+      document.removeEventListener('visibilitychange', check)
+    }
+  })
   let hasDraft = $derived(
     !!ui.lab.draft || ui.lab.custom.length > 0 || ui.modal === 'rename' || ui.modal === 'saveComparison'
   )

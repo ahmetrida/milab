@@ -2,15 +2,22 @@ import { byTag, bytes, go, levels, prefs, tasks, ui, type DisplayModel, type Mod
 import type { Model } from './contracts'
 import { presets, taskId } from './retry'
 import { modelChoice } from './inventory'
+import { staleHint } from './readings'
 
 export const official = (m: Model) => m.source || ''
 export const modelSize = (m: Model) => bytes(m.size)
-export const fits = (m: Model) => ({
-  label: m.fit,
-  hint: m.reason,
-  tone: { Recommended: 'good', Conditional: 'lilac', 'Not Recommended': 'error', Unverified: 'warn' }[m.fit]
-})
+export const fits = (m: Model) =>
+  ui.readingsStale
+    ? { label: 'Unverified', hint: staleHint, tone: 'warn' }
+    : {
+        label: m.fit,
+        hint: m.reason,
+        tone: { Recommended: 'good', Conditional: 'lilac', 'Not Recommended': 'error', Unverified: 'warn' }[
+          m.fit
+        ]
+      }
 export function optionsFor(index: number) {
+  if (ui.readingsStale) return []
   return (ui.suggestions[tasks[index]] || []).map(byTag).filter((m): m is DisplayModel => !!m)
 }
 export function labFor(tag: string, task = -1) {
@@ -32,7 +39,7 @@ export function workloadId(mode = ui.lab.mode) {
 export const workload = () => ui.workloads.find((p) => p.id === workloadId())
 export function suggestModel() {
   const lab = ui.lab
-  if (!ui.online || !lab.autoSelect) return
+  if (!ui.online || !lab.autoSelect || ui.readingsStale) return
   const task = lab.mode === 'task' ? tasks[lab.task] : undefined
   const { model, info } = modelChoice(ui.inventory, prefs.defaultModel, prefs.defaultDigest, task)
   lab.model = model?.tag ?? ''

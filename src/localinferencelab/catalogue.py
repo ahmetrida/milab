@@ -8,6 +8,7 @@ from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .hardware import MIB
+from .preflight import MIN_AVAILABLE_RAM_BYTES
 
 REVIEWED = date(2026, 12, 24)
 PURPOSES = {
@@ -56,17 +57,28 @@ def hardware_fit(weights: int | None, machine: dict) -> dict:
     """Short-context screening only. Never add dedicated VRAM and system RAM together."""
     estimate = weights + 384 * MIB if weights else None
     available = machine["ram_available"]
+    group = machine.get("group_memory")
     gpu_room = max((gpu["free"] for gpu in machine["gpus"]), default=None)
     if not estimate:
-        label, reason = "Unverified", "No matching weight size is available. Verify the exact installed variant."
-    elif gpu_room is not None and gpu_room >= estimate + 512 * MIB:
-        label, reason = "Recommended", "Observed NVIDIA memory leaves room for a short-context trial."
+        label, reason = "Unverified", "No matching weight size is available. Verify the installed tag and its source."
     elif available is None:
-        label, reason = "Unverified", "Available RAM could not be measured. Check free memory before a short trial."
+        label, reason = "Unverified", "Available RAM could not be confirmed. Check system memory before a short trial."
+    elif available < MIN_AVAILABLE_RAM_BYTES:
+        label, reason = "Not Recommended", "Available system memory is very low. Close other apps and refresh readings."
+    elif group and group["limit"] - group["usage"] < estimate + 768 * MIB:
+        label, reason = "Unverified", ("Meridian's Linux memory group has limited headroom. "
+                                       "Check the limit where Ollama runs before starting.")
+    elif gpu_room is not None and gpu_room >= estimate + 512 * MIB:
+        label, reason = "Recommended", ("A single NVIDIA device has room for a short-context trial. "
+                                        "Ollama's actual placement can differ.")
     elif available >= estimate + 768 * MIB:
         label, reason = "Conditional", "Host RAM looks sufficient. GPU placement and speed remain unverified."
+    elif machine.get("gpu_status") in ("partial", "unavailable", "error"):
+        label, reason = "Unverified", ("Host RAM is limited and GPU readings are incomplete. "
+                                      "Check free graphics memory or try a smaller model.")
     else:
-        label, reason = "Not Recommended", "Free memory is below the estimate. Free memory or try a smaller variant."
+        label, reason = "Not Recommended", ("Available RAM is below the short-context budget. "
+                                            "Free memory or try a smaller variant.")
     return {"estimate": estimate, "fit": label, "reason": reason}
 
 

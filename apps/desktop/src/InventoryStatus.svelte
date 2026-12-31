@@ -16,6 +16,7 @@
         Checking installed models…
       {:else if ui.device}
         <span>Models checked {when(ui.device.observed_at)}</span>
+        {#if ui.readingsStale}<strong>Refresh to check model availability and fit.</strong>{/if}
         {#if ui.modelChanges}<strong>{ui.modelChanges}</strong>{/if}
       {/if}
     </small>

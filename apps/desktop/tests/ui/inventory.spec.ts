@@ -46,6 +46,8 @@ async function inventory(page: Page) {
   const offline = await installInventoryBridge(page)
   const state = {
     tags: [] as string[],
+    observedAt: offline.machine.observed_at,
+    fit: 'Recommended' as Library['models'][number]['fit'],
     changed: false,
     unavailable: false,
     calls: [] as string[],
@@ -59,13 +61,14 @@ async function inventory(page: Page) {
     return {
       ...offline,
       version: '1.0.0',
+      machine: { ...offline.machine, observed_at: state.observedAt },
       models: offline.models.map((m) =>
         state.tags.includes(m.tag)
           ? {
               ...m,
               local: true,
               downloadable: false,
-              fit: 'Recommended',
+              fit: state.fit,
               digest: state.changed && m.tag === tag ? 'a'.repeat(64) : m.manifest
             }
           : m
@@ -136,6 +139,56 @@ test('an interrupted transfer remains historical when another client completes i
     await session?.close()
     await rm(profile, { recursive: true, force: true })
   }
+})
+
+test('ageing readings lose their recommendation without polling or replacing a draft', async ({
+  page,
+  session
+}) => {
+  await page.clock.install({ time: new Date() })
+  await page.reload()
+  const state = await inventory(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const model = page.getByRole('combobox', { name: 'Model', exact: true })
+  const dialog = page.getByRole('dialog')
+  state.tags = [tag]
+  state.observedAt = await page.evaluate(() => new Date().toISOString())
+  await connect(page)
+  await nav(page, 'Benchmark Lab')
+  await expect(model).toHaveValue(tag)
+  await expect(button('Refresh inventory')).toBeEnabled()
+  await page.getByText('Advanced settings', { exact: true }).click()
+  const temp = page.getByRole('spinbutton', { name: /Temperature/ })
+  await temp.fill('0.2')
+  await button('Check fit').click()
+  await expect(dialog.getByText('Recommended', { exact: true })).toBeVisible()
+  const calls = state.calls.length
+  await page.clock.fastForward(301000)
+  await expect(dialog.getByText('Unverified', { exact: true })).toBeVisible()
+  await expect(dialog).toContainText('out of date')
+  // A backwards wall-clock change must not revive the old recommendation.
+  await page.clock.setSystemTime(new Date(Date.parse(state.observedAt) + 60000))
+  await focusWindow(page)
+  await expect(dialog.getByText('Unverified', { exact: true })).toBeVisible()
+  expect(state.calls).toHaveLength(calls)
+  state.observedAt = await page.evaluate(() => new Date().toISOString())
+  state.fit = 'Conditional'
+  await button('Refresh readings').click()
+  await expect(dialog.getByText('Conditional', { exact: true })).toBeVisible()
+  await button('Done').click()
+  await expect(model).toHaveValue(tag)
+  await expect(temp).toHaveValue('0.2')
+  await expect(page.getByText(/Check its current hardware fit/)).toBeVisible()
+  expect(state.calls).toHaveLength(calls + 1)
+  await nav(page, 'Settings')
+  await page
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('button', { name: 'Local AI' })
+    .click()
+  await page.clock.fastForward(301000)
+  await expect(page.getByText(/Refresh inventory to check which models/)).toBeVisible()
+  expect(state.calls).toHaveLength(calls + 1)
+  expect(session.errors).toEqual([])
 })
 
 test('entry and focus reconcile external changes and preserve the Lab draft', async ({ page, session }) => {

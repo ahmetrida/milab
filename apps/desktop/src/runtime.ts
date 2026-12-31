@@ -13,6 +13,7 @@ import {
 } from './store.svelte'
 import { suggestModel, workloadId } from './models'
 import { inventoryChanges, verifiedChoice } from './inventory'
+import { readingLifetime } from './readings'
 import { agreementVersion } from './preferences'
 import type { Activity, Destination, Entry, Library } from './contracts'
 
@@ -24,6 +25,7 @@ function updateLibrary(value: Library) {
   ui.version = value.version || ''
   ui.online = !!value.version
   ui.device = value.machine
+  ui.readingsStale = !readingLifetime(value.machine.observed_at)
   ui.models = value.models.map((m, i) => ({ ...m, art: art[i] ?? i % 8 }))
   ui.inventory = ui.models.filter((m) => m.local)
   ui.modelChanges = previous && ui.online ? inventoryChanges(previous, ui.inventory) : ''
@@ -44,6 +46,9 @@ function updateLibrary(value: Library) {
   }
   // A background refresh must not replace an existing selection with a new arrival.
   if (!previous || !ui.lab.model) suggestModel()
+  else if (ui.lab.autoSelect && byTag(ui.lab.model)?.fit !== 'Recommended') {
+    ui.lab.info = 'The selected model is still installed. Check its current hardware fit before testing.'
+  }
 }
 export async function recent() {
   const page = await call('history', { query: '', offset: 0 })
@@ -236,9 +241,8 @@ export function power() {
 function loseConnection(e: unknown) {
   ui.fault = message(e)
   if (disconnected) {
-    // Restore every catalogue entry, including previously installed tags.
-    // The device reading keeps its original timestamp until the next refresh.
-    updateLibrary({ ...disconnected, machine: ui.device ?? disconnected.machine })
+    // Keep the fit decisions with the readings and timestamp that produced them.
+    updateLibrary(disconnected)
   } else {
     ui.online = false
     ui.version = ''

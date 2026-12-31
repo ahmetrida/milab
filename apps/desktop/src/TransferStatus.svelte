@@ -5,7 +5,9 @@
 
   let { transfer }: { transfer: Transfer } = $props()
   let evidence = $derived(
-    transferEvidence(byTag(transfer.model), ui.online, ui.checkingModels || ui.checkingActivity)
+    ui.online && ui.readingsStale
+      ? { label: 'Installation needs a fresh check.', detail: 'Refresh the Model Library before retrying.' }
+      : transferEvidence(byTag(transfer.model), ui.online, ui.checkingModels || ui.checkingActivity)
   )
 </script>
 

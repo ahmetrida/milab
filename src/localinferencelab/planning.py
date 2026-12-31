@@ -85,6 +85,9 @@ def review(selection: Selection) -> Review:
     warnings = []
     if capabilities["max_context"] is None:
         warnings.append("The model's maximum context is unknown. Ollama may adjust the request.")
+    if context > 4096:
+        warnings.append("This context exceeds the 4,096-token default. The short-context fit estimate does not "
+                        "cover this request. A larger context can need more memory.")
     if capabilities["thinking"] and think is not False:
         warnings.append("Thinking can consume the output budget before a visible answer arrives.")
     if cap < 128:

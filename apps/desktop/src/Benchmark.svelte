@@ -124,20 +124,25 @@
               Prepare a test here. Connect Ollama when you’re ready to select your local model.
             </p>
           {:else if ui.online && !ui.checkingModels}
-            {#if lab.info && canChoose}<p class="caption">{lab.info}</p>{/if}
-            {#if !ui.inventory.length}<p class="caption">
+            {#if lab.info && canChoose && (!ui.readingsStale || !lab.autoSelect)}<p class="caption">
+                {lab.info}
+              </p>{/if}
+            {#if !ui.readingsStale && !ui.inventory.length}<p class="caption">
                 No local models found. Open the Model Library to find one.
               </p>
-            {:else if !canChoose}
+            {:else if !ui.readingsStale && !canChoose}
               <p class="caption">
                 No installed model is available for testing. Check each model in the Model Library.
               </p>
             {/if}
           {/if}
           {#if model?.local}<div class="wrap">
-              <span class="pill good">Installed</span>{#if model.quant}<span class="pill">
+              <span class={['pill', { good: !ui.readingsStale }]}>
+                {ui.readingsStale ? 'Previously listed' : 'Installed'}
+              </span>{#if model.quant}<span class="pill">
                   {model.quant}
                 </span>{/if}{#if model.external}<span class="pill warn">Verify source</span>{/if}
+              <button class="link" onclick={() => openDialog('fit', model!.tag)}>Check fit</button>
             </div>{/if}
         </section>
         <section class="card stack">
