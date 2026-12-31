@@ -48,7 +48,7 @@ export const documents: Record<string, { title: string; sections: string[][]; no
     sections: [
       [
         'What stays here',
-        'The desktop webview stores preferences, agreement version and lesson progress locally. Local benchmark history uses the existing LocalInferenceLab SQLite database. Stored fields include timestamps, model names, identifiers, device details, settings, prompt fingerprints, counters and trial outcomes. Transfer status is stored separately. Run titles and saved comparison names, ordered references and method versions are stored beside history when you first use them.'
+        'The desktop webview stores preferences, agreement version and lesson progress locally. Local benchmark history uses the existing LocalInferenceLab SQLite database. Stored fields include timestamps, model names, identifiers, device details, settings, prompt fingerprints, counters and trial outcomes. With recording enabled, measured requests can include system CPU and RAM observations and a final Ollama snapshot. Transfer status is stored separately. Run titles and saved comparison names, ordered references and method versions are stored beside history when you first use them.'
       ],
       [
         'Prompts and answers',
@@ -110,7 +110,7 @@ export const documents: Record<string, { title: string; sections: string[][]; no
       ],
       [
         'How to read a score',
-        'Only Exact Check V1 uses a verified key. Coverage shows how many planned measurements supplied a gradeable answer. A completed request can have no usable answer.'
+        'Exact Check V1 ignores case and normalises comma spacing. Strict Check V1 trims outer whitespace and requires exact case, punctuation and internal spacing on 18 prompts. Only complete visible answers with a normal stop qualify. Check eligible coverage alongside the score. Other workloads are ungraded.'
       ],
       [
         'Comparisons and suggestions',

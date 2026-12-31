@@ -61,7 +61,7 @@ def check(profile: str, tag: str | None, bank: bool, limits: bool = False):
     app = Session(profile)
     try:
         hello = app.call("hello")
-        assert len(hello["workloads"]) == 43 and len(hello["library"]["models"]) == 16
+        assert len(hello["workloads"]) == 44 and len(hello["library"]["models"]) == 16
         assert hello["library"]["version"] is None
         assert app.call("history", query="", offset=0)["total"] == 0
         print("Packaged worker opened a clean offline profile.", flush=True)

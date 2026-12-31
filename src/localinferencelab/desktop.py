@@ -10,6 +10,7 @@ from .comparison import COMPARISON_VERSION, LEGACY_COMPARISON_VERSION, LEGACY_RA
 from .comparison_reports import comparison_report
 from .downloads import Downloads
 from .hardware import run_memory
+from .load_readings import load_summary
 from .history import History
 from .jobs import Jobs
 from .library import inventory, snapshot
@@ -148,7 +149,7 @@ class Desktop:
         if op == "detail":
             fields(args, "id")
             report = self.report(args["id"])
-            return {**local_view(report), "memory": run_memory(report)}
+            return {**local_view(report), "memory": run_memory(report), "host_load": load_summary(report)}
         if op == "compare":
             fields(args, "ids")
             return self.compare(args["ids"])

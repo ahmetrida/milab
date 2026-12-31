@@ -26,6 +26,8 @@ test('distinguishes unnamed retries, unavailable grades and reversed output limi
     await expect(trials.locator('tbody td:last-child')).toHaveText(Array(12).fill('—'))
     await expect(evidence.getByText('No eligible answers', { exact: true })).toHaveCount(3)
     await expect(evidence).not.toContainText('0 / 0')
+    await page.getByText('How the score was counted').click()
+    await expect(page.getByText('Inconclusive', { exact: true })).toHaveCount(2)
     const memory = page.getByText('Memory readings for this run', { exact: true })
     await memory.click()
     await expect(page.getByText(/source or model identity could not be verified/)).toBeVisible()
@@ -35,6 +37,14 @@ test('distinguishes unnamed retries, unavailable grades and reversed output limi
     await expect(page.getByText(/Generation speed needs at least two/)).toHaveCount(0)
     await expect(evidence.getByText('0 / 3', { exact: true })).toHaveCount(3)
     await memory.click()
+    await page.getByText('Where the time went').click()
+    await expect(page.getByText('Warm-up · elapsed')).toBeVisible()
+    await expect(page.getByText('Measured · first visible answer')).toBeVisible()
+    const shotsForTimings = process.env.MERIDIAN_SCREENSHOTS
+    if (shotsForTimings) {
+      await page.getByText('Measured · loading').evaluate((e) => e.scrollIntoView({ block: 'center' }))
+      await page.screenshot({ path: path.join(shotsForTimings, 'time-breakdown.png') })
+    }
     await expect(page.getByText('422 MB', { exact: true })).toBeVisible()
     await expect(page.getByText('0 bytes', { exact: true })).toBeVisible()
     await expect(page.getByText(/no reliable reading of available system memory/)).toBeVisible()

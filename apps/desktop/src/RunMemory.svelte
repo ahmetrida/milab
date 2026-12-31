@@ -1,8 +1,12 @@
 <script lang="ts">
-  import { bytes } from './store.svelte'
+  import { bytes, number } from './store.svelte'
   import type { Result } from './contracts'
 
-  let { memory }: { memory: Result['memory'] } = $props()
+  let {
+    memory,
+    load,
+    completed
+  }: { memory: Result['memory']; load: Result['host_load']; completed: number } = $props()
   const notices = {
     off: 'Runtime recording was off. To check a new run, enable Record a runtime snapshot in Advanced settings.',
     unavailable: 'Ollama could not return a snapshot. Check the local service before a new run.',
@@ -55,6 +59,23 @@
       <p class="copy">
         Ollama reports one snapshot. VRAM can be part of the model total. Do not add these amounts. A
         snapshot cannot show peak usage, GPU activity during the trials or power consumption.
+      </p>
+    {/if}
+    {#if load}
+      <h3>System load during measured requests</h3>
+      <dl>
+        <dt>Median CPU use</dt>
+        <dd>
+          {load.median_busy == null ? 'Unavailable' : number(load.median_busy) + '%'} · {load.cpu_intervals} /
+          {completed}
+        </dd>
+        <dt>Lowest available RAM observed</dt>
+        <dd>{bytes(load.lowest_available)} · {load.ram_samples} / {completed}</dd>
+      </dl>
+      <p class="small">
+        The counts show usable readings out of completed measured requests. Each CPU interval spans one
+        call. Meridian checks available RAM just after the call. System counters include other apps and may
+        miss short peaks. They cannot isolate Ollama or measure GPU activity.
       </p>
     {/if}
     <p class="small">Memory amounts and observation times stay out of shared reports.</p>

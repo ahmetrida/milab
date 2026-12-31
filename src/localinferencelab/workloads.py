@@ -1,4 +1,4 @@
-"""Resolve reviewed prompt sets by version. Only the original Exact Check has a key."""
+"""Resolve immutable workloads and their exact scoring methods by version."""
 
 from functools import lru_cache
 import hashlib
@@ -9,6 +9,17 @@ import re
 from .presets import PRESETS, Preset
 
 FULL = "complete-v1"
+STRICT = "strict-check-v1"
+STRICT_FINGERPRINT = "8512353f178e51e58a9458dcc7e318bd4adc2877a3ffd0f46850d9810309504e"
+# One-based positions in the original bank. P090, P092 and P120 do not discriminate
+# copying or order reliably. Keep them in the ungraded bank only.
+STRICT_KEYS = (
+    (85, "87"), (86, "355"), (87, "152"), (88, "25"), (89, "368"),
+    (91, "12"), (93, "10"), (94, "30"), (95, "39"), (96, "365"),
+    (109, "AMBER"), (110, "green,blue,red"), (111, "jo/li/ada/mei"),
+    (115, "Pune"), (116, "X4,J7"), (117, "[2,3,7]"), (118, "PAM"), (119, "MRDN"),
+)
+SCORERS = {"exact-check-v1": "exact-answer-v1", STRICT: "strict-text-v1"}
 TASKS = ("Everyday", "Writing", "Coding", "Research", "Reasoning",
          "Study", "Planning", "Mathematics", "Analysis", "Instruction following")
 LEVELS = ("Easy", "Intermediate", "Advanced")
@@ -60,11 +71,16 @@ def builtins() -> dict[str, Preset]:
                           if row["task"] == task and (row["level"] == level or level == "All"))
             label = f"{task} · {level if level != 'All' else 'All levels'}"
             workloads[task_key(task, level)] = Preset(label, texts, 3, cap)
+    strict = Preset("Strict Check V1", tuple(bank()[n - 1]["text"] for n, _ in STRICT_KEYS),
+                    3, 128, tuple(answer for _, answer in STRICT_KEYS))
+    if strict.workload()[1] != STRICT_FINGERPRINT:
+        raise ValueError("The Strict Check workload changed. Verify this Meridian installation.")
+    workloads[STRICT] = strict
     return workloads
 
 
 def lookup(key: str | None) -> Preset | None:
-    if key == FULL or (isinstance(key, str) and key.startswith("task-")):
+    if key in (FULL, STRICT) or (isinstance(key, str) and key.startswith("task-")):
         return builtins().get(key)
     return PRESETS.get(key)
 

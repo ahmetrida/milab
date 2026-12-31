@@ -62,7 +62,7 @@ TEXT_VALUES = {
     "interpretation_version": (INTERPRETATION_VERSION,),
     "engine": ("ollama",),
     "model_identity": ("matched_at_start_and_end", "changed", "unavailable"),
-    "evaluation": ("exact-answer-v1",),
+    "evaluation": ("exact-answer-v1", "strict-text-v1"),
     "load_policy": ("warmup_and_repeat", "unloaded_then_warmup"),
     "source": ("ollama_ps_after_trials",),
     "status": ("running", "complete", "failed", "cancelled", "interrupted", "scored", "inconclusive"),
@@ -119,7 +119,8 @@ def shareable_report(report: dict, *, include_run_id: bool = True) -> dict:
             public[key] = _observations(data, fields) if isinstance(data, dict) else None
     if "findings" in report and public.get("execution") and public.get("answers"):
         public["findings"] = describe(public["execution"], public["answers"], public.get("evaluation_summary"),
-                                      valid=public.get("model_identity") != "changed")
+                                      valid=public.get("model_identity") != "changed",
+                                      strict=public.get("evaluation") == "strict-text-v1")
     if "prompt_metrics" in report:
         public["prompt_metrics"] = [
             {**_observations(group, GROUP_FIELDS), "label": f"Prompt {group['prompt_index'] + 1}"}
@@ -381,6 +382,7 @@ def _conditions(report: dict) -> str:
         "Preset": report.get("preset") or "Not applicable",
         "Prompt fingerprint": report.get("prompt_sha256", "Hidden for privacy"),
         "Interpretation": report.get("interpretation_version"),
+        "Scoring method": report.get("evaluation") or "Ungraded",
     }
     return "".join(f"<dt>{key}</dt><dd>{_display(value)}</dd>" for key, value in conditions.items())
 

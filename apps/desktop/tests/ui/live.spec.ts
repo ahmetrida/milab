@@ -37,6 +37,7 @@ test('reviews a real model, saves evidence and stops a second run in place', asy
   await screenshot(page, 'results')
   const memory = page.getByText('Memory readings for this run', { exact: true })
   await memory.click()
+  await expect(page.getByText('System load during measured requests')).toBeVisible()
   await expect(page.getByText('Available RAM', { exact: true })).toBeVisible()
   await expect(page.getByText(/Memory amounts and observation times stay out/)).toBeVisible()
   await memory.evaluate((element) => element.parentElement?.scrollIntoView({ block: 'center' }))
@@ -54,7 +55,7 @@ test('reviews a real model, saves evidence and stops a second run in place', asy
     expect(session.reports.at(-1)?.content).not.toContain('"processor":')
     expect(session.reports.at(-1)?.content).not.toContain('Private test')
     expect(session.reports.at(-1)?.content).not.toMatch(
-      /resident_bytes|vram_bytes|preflight_checked_at|observed_at/
+      /resident_bytes|vram_bytes|preflight_checked_at|observed_at|host_reading|host_load|busy_percent/
     )
   }
   expect(JSON.parse(session.reports.at(-1)!.content).samples).toHaveLength(12)

@@ -321,9 +321,11 @@
           </div>
           <p>
             {r.warmups} warm-ups{r.unloaded ? ' and ' + r.unloaded + ' unloaded trials' : ''} are outside the
-            measured set. {r.keyed
-              ? 'Exact Check grades complete, visible answers. Extra words can cause a mismatch.'
-              : 'This workload measures execution and timing. It has no answer key.'}
+            measured set. {r.settings.preset === 'strict-check-v1'
+              ? 'Strict Check grades 10 maths and 8 text prompts. It trims outer whitespace and requires exact case, punctuation and internal spaces. Only visible answers with a normal stop qualify.'
+              : r.keyed
+                ? 'Exact Check grades complete, visible answers. Extra words can cause a mismatch.'
+                : 'This workload measures execution and timing. It has no answer key.'}
           </p>
           <dl class="facts">
             <dt>Output per request</dt>
@@ -337,6 +339,12 @@
             <dt>Request · Run time limits</dt>
             <dd>{r.settings.request_timeout}s · {r.settings.run_timeout}s</dd>
           </dl>
+          {#if r.settings.observe_runtime}
+            <p class="small">
+              Local history will include available system CPU and RAM readings around measured requests and
+              an Ollama snapshot after testing.
+            </p>
+          {/if}
           <VariantReview review={r} />
           {#each r.warnings as warning}<p class="callout warn">{warning}</p>{/each}
           <details>

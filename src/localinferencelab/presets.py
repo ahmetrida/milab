@@ -45,19 +45,23 @@ PRESETS = {
 
 
 def evaluation_answers(preset_id: str | None, prompts: list[str], prompt_hash: str) -> tuple[str, ...]:
-    preset = PRESETS.get(preset_id)
+    from .workloads import lookup
+
+    preset = lookup(preset_id)
     if preset is not None and tuple(prompts) == preset.prompts and prompt_hash == preset.workload()[1]:
         return preset.expected_answers
     return ()
 
 
-def exact_result(answer: str, expected: str, stop_reason: str | None) -> str:
-    """Normalise case and whitespace while requiring a complete exact answer."""
+def exact_result(answer: str, expected: str, stop_reason: str | None, *, strict: bool = False) -> str:
+    """Only the original Exact Check folds case and spaces around commas."""
     if stop_reason == "length":
         return "truncated"
     if not answer.strip():
         return "no_answer"
     if stop_reason != "stop":
         return "unverified"
+    if strict:
+        return "correct" if answer.strip() == expected else "incorrect"
     pieces = [" ".join(part.split()).casefold() for part in answer.split(",")]
     return "correct" if ", ".join(pieces) == expected else "incorrect"

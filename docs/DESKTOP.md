@@ -128,6 +128,27 @@ Closing the window asks before stopping owned work or discarding an unsaved cust
 
 The job stages only the host, its verified worker, guides, checksums and dependency notices. It extracts the ZIP, checks its inventory, tests real window startup, duplicate launch and recovery on a disposable runner, then retains the tested ZIP for 14 days. The CycloneDX inventory describes build inputs and includes build-time crates. Distribution, installer testing, independent licence review and code signing are separate decisions. A verified Git commit does not sign the Windows executable.
 
+## Choose a grading method
+
+| Workload | What is evaluated | Default requests |
+| --- | --- | --- |
+| Exact Check V1 | Three original questions, case folded with spaces around commas normalised | 3 warm-ups and 9 measured |
+| Strict Check V1 | Ten integer answers and eight text transformations or extractions. Leading and trailing whitespace is trimmed. Case, punctuation and internal spacing must match. | 18 warm-ups and 54 measured |
+| Complete benchmark | All 120 original prompts. No correctness score. | 120 warm-ups and 360 measured |
+| Task benchmark, Quick Check V1 or custom | Execution and timings. No correctness score. | See the plan before starting |
+
+Strict Check is a separate selection from the original bank. The 18 positions are P085–089, P091, P093–096, P109–111 and P115–119. The other three draft keys were set aside. P090 repeats the answer as the final price, P092 includes the solution as a constant in the question, and P120 returns the same initials in either order. Extraction requests intentionally contain the source text. Difficulty levels describe the tasks as written and have no population calibration. The questions are public. Neither a correct match nor repeated answers establish reasoning ability or absence of training overlap.
+
+The engine checks the preset, ordered text and fingerprint before using a key. The two scoring methods have distinct identifiers. Copying a prompt creates an ungraded custom test. Each grade requires a completed measured request, visible answer, verified normal stop and recorded grade. Accuracy divides correct by eligible. Coverage divides eligible by planned. No eligible answers means inconclusive. Compare coverage alongside time, especially when changing the output cap.
+
+### Read the timing and memory evidence
+
+**Where the time went** separates warm-ups, unloaded trials and measured requests. Durations from Ollama and elapsed times from the client can overlap. The denominator for each timing is the number of saved attempts in that group. The middle-half spread requires five elapsed timings.
+
+With **Record a runtime snapshot** enabled, the desktop samples system CPU counters around measured calls and available RAM immediately afterwards on Windows and Linux. CPU use is the median of usable per-call busy fractions, with each interval given equal weight. Windows uses the counters returned by GetSystemTimes, which can cover a processor group on larger systems. Linux excludes idle and I/O wait and avoids counting guest time twice. Counters can include other apps and a different memory domain from Ollama. Unsupported and zero-length intervals are omitted. RAM readings can miss short peaks. These observations stay in the profile and are omitted from shared reports.
+
+The hardware fit screen keeps host and graphics budgets separate. The weight format is checked at review and again before generation. **Variant and memory history** selects up to three nearby contexts from the 100 most recent completed runs. Each must have the same model tag, digest, format and runtime version with a dated, consistent allocation snapshot. It never extrapolates memory use at a different context. A previously observed allocation cannot guarantee a new run will fit.
+
 ## Preview and save a report
 
 1. Open a finished run in **Benchmark Results** and choose **Export**. For comparisons, choose two to five runs and click **Compare selected**, or reopen a saved comparison. Then choose **Export comparison**. Both routes work with Ollama stopped.

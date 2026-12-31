@@ -173,8 +173,8 @@
     <label class="check">
       <input type="checkbox" data-focus="snapshot" bind:checked={p.observe_runtime} /><span>
         Record a runtime snapshot<small>
-          Ask Ollama about context and memory after the trials. This helps check comparisons and cannot show
-          peak usage.
+          Sample system CPU and RAM around measured calls and ask Ollama about context and memory after
+          testing. This helps check comparisons.
         </small>
       </span>
     </label>{@render learn('Record a runtime snapshot', 'snapshot', 2)}

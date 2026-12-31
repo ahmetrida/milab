@@ -217,3 +217,23 @@ test('import preview, edits and undo stay local across route changes', async ({ 
   expect(session.errors).toEqual([])
   expect(session.network).toEqual([])
 })
+
+test('Strict Check is separate, counts only its subset and keeps all keys outside the renderer', async ({
+  page,
+  session
+}) => {
+  await page.locator('#rail').getByRole('button', { name: 'Benchmark Lab', exact: true }).click()
+  const plan = page.getByTestId('trial-plan')
+  await page.getByRole('button', { name: /Strict Check/ }).click()
+  await expect(plan).toHaveText('72 total · 54 measured')
+  await expect(page.getByText(/punctuation and internal spaces must match/)).toBeVisible()
+  await page.getByRole('button', { name: 'Inspect prompts' }).click()
+  await expect(page.getByText(/49 plus 38/)).toBeVisible()
+  await page.getByRole('button', { name: 'Copy to custom' }).first().click()
+  await expect(plan).toHaveText('4 total · 3 measured')
+  await expect(page.getByText(/Answers are ungraded/)).toBeVisible()
+  await page.getByRole('button', { name: /Complete benchmark/ }).click()
+  await expect(plan).toHaveText('480 total · 360 measured')
+  expect(session.network).toEqual([])
+  expect(session.errors).toEqual([])
+})

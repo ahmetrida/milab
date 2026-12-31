@@ -108,7 +108,7 @@ export interface Review extends Counts {
   allocations: { context: number; resident: number; graphics: number; observed_at: string }[]
   capabilities: { thinking: boolean; max_context: number | null }
   warnings: string[]
-  settings: Settings
+  settings: Settings & { preset: string | null }
 }
 export interface Job {
   storage_pending?: boolean
@@ -205,6 +205,8 @@ export interface Trial {
   output_tokens?: number
   prompt_tokens?: number
   load_ns?: number
+  prompt_eval_ns?: number
+  generation_ns?: number
   prompt_tokens_per_second?: number
   generation_tokens_per_second?: number | null
 }
@@ -263,6 +265,12 @@ export interface Summary extends Entry {
   hardware?: { processor?: string; logical_cpus?: number; machine?: string }
 }
 export interface Result extends Summary {
+  host_load?: {
+    cpu_intervals: number
+    median_busy: number | null
+    ram_samples: number
+    lowest_available: number | null
+  } | null
   memory: {
     state: 'off' | 'unavailable' | 'unmatched' | 'not_recorded' | 'unverified' | 'recorded' | 'incomplete'
     preflight_at: string | null

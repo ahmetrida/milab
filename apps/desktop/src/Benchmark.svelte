@@ -37,6 +37,7 @@
   const modes = [
     ['quick', 'Quick Check', 'Timer', 'Three everyday prompts for speed and responsiveness.'],
     ['exact', 'Exact Check', 'FileCheck2', 'Three fixed prompts with exact answer keys.'],
+    ['strict', 'Strict Check', 'Scale', '18 short answers in maths, formatting and extraction.'],
     ['task', 'Task benchmark', 'Box', 'Choose one task and a difficulty.'],
     ['full', 'Complete benchmark', 'LayoutGrid', 'All 120 prompts across ten tasks.'],
     ['custom', 'Custom prompts', 'NotebookPen', 'Write, copy or import your own prompts.']
@@ -261,6 +262,9 @@
           {test?.keyed
             ? 'Only complete, visible answers with a normal stop count towards accuracy.'
             : 'This test measures execution and timing. Answers are ungraded.'}
+          {#if lab.mode === 'strict'}
+            Case, punctuation and internal spaces must match. This checks the requested text only.
+          {/if}
           {lab.mode === 'full' ? 'Allow extra time for the complete collection.' : ''}
         </p>
         {#if lab.params.repeats < 3}<p class="callout warn">

@@ -94,7 +94,7 @@ export type Modal =
   | 'stop'
   | 'reset'
   | ''
-export type Mode = 'quick' | 'exact' | 'task' | 'full' | 'custom'
+export type Mode = 'quick' | 'exact' | 'strict' | 'task' | 'full' | 'custom'
 export type DisplayModel = Model & { art: number }
 interface JobView {
   id: string

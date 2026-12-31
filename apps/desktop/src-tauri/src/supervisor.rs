@@ -328,7 +328,7 @@ mod tests {
         }
         let mut worker = Worker::launch(command).unwrap();
         let hello = worker.ask(Request::Hello {}).unwrap();
-        assert_eq!(hello["workloads"].as_array().unwrap().len(), 43);
+        assert_eq!(hello["workloads"].as_array().unwrap().len(), 44);
         assert!(hello["library"]["version"].is_null());
         assert!(worker
             .ask(Request::Connect {

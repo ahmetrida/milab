@@ -30,8 +30,9 @@ from .preflight import (
     read_prompt_file,
     validate_prompts,
 )
-from .workloads import custom_prompt_identity
+from .workloads import SCORERS, STRICT, custom_prompt_identity
 from .variants import observed_format
+from .load_readings import after_request, cpu_times
 
 DEFAULT_RUN_TIMEOUT = 1800
 MAX_ELAPSED_TIMEOUT = 7200
@@ -140,7 +141,7 @@ def run(
             "logical_cpus": os.cpu_count(),
         },
         "preset": preset,
-        "evaluation": "exact-answer-v1" if expected else None,
+        "evaluation": SCORERS.get(preset) if expected else None,
         "runtime_observation": None,
         "observe_runtime": observe_runtime,
         "load_policy": "unloaded_then_warmup" if cold_start else "warmup_and_repeat",
@@ -234,13 +235,18 @@ def run(
                                 raise RuntimeError("Ollama still lists the model as resident. Cold trial withheld.")
                             remaining = budget()
                         score = bool(expected) and repeat > 0
+                        observe_host = observe_runtime and expected_digest is not None and history is not None and repeat > 0
+                        start_cpu = cpu_times() if observe_host else None
                         sample = generate(
                             {"model": model, "prompt": prompt, "options": options, **controls},
                             timeout=remaining, cancel=stop, include_output=include_output or score,
                         )
+                        if observe_host:
+                            sample["host_reading"] = after_request(start_cpu)
                         if score:
                             sample["exact_result"] = exact_result(
                                 sample.get("response", ""), expected[prompt_index], sample.get("done_reason"),
+                                strict=preset == STRICT,
                             )
                         if not include_output:
                             sample.pop("response", None)
