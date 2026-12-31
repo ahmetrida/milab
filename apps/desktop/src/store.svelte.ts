@@ -206,7 +206,7 @@ export const ui = $state({
   studyQuery: '',
   answers: {} as Record<number, number>,
   sliders: {} as Record<number, number>,
-  guideModel: 0,
+  guideModel: 'smollm2:135m',
   guideOS: ''
 })
 export const defaultsDirty = () =>
@@ -268,7 +268,7 @@ export function closeDialog(all = false) {
 }
 
 interface Position {
-  info?: { name: 'device' | 'fit'; parameter: string }
+  info?: { name: 'device' | 'fit' | 'setup'; parameter: string }
   route: string
   section: string
   y: number
@@ -305,7 +305,8 @@ export function go(route: string, sub = false, restore = false, returnFocus = ''
       y: scrollY,
       focus: returnFocus || (document.activeElement as HTMLElement)?.dataset.focus || '',
       info:
-        route === 'lesson' && (ui.modal === 'device' || ui.modal === 'fit')
+        (route === 'lesson' && (ui.modal === 'device' || ui.modal === 'fit')) ||
+        (route === 'guide' && ui.modal === 'setup')
           ? { name: ui.modal, parameter: ui.parameter }
           : undefined,
       lesson: ui.lesson,
@@ -339,7 +340,8 @@ export function back() {
   ui.step = last.step
   ui.activeId = last.activeId
   focusPage(last.y, last.focus)
-  if (last.info) openDialog(last.info.name, last.info.parameter)
+  if (last.info && !(last.info.name === 'setup' && ui.online))
+    openDialog(last.info.name, last.info.parameter)
 }
 export function chooseTask(i: number) {
   ui.task = i

@@ -1,3 +1,4 @@
+import { notices as modelNotices } from './modelTerms'
 import project from '../../../LICENSE?raw'
 import sans from '../assets/GoogleSansFlex-OFL.txt?raw'
 import code from '../assets/GoogleSansCode-OFL.txt?raw'
@@ -98,7 +99,8 @@ export const documents: Record<string, { title: string; sections: string[][]; no
       ['Google Sans Flex', sans],
       ['Google Sans Code', code],
       ['Lucide', lucide],
-      ['Svelte', svelte]
+      ['Svelte', svelte],
+      ...modelNotices
     ]
   },
   limits: {

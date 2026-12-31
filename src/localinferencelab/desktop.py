@@ -17,7 +17,7 @@ from .library import inventory, snapshot
 from .metrics import summarize
 from .planning import Review, review
 from .preflight import check_history_space
-from .progress import Progress
+from .progress import LayerProgress, Progress
 from .reports import FORMATS, shareable_report, write_report
 from .saved import identifier, label, name, recorded_output_limit, run_ids
 from .workloads import LEVELS, TASKS, bank, builtins, request_counts
@@ -55,6 +55,7 @@ class Desktop:
         self.history = history
         self.jobs = Jobs(history)
         self.progress = Progress()
+        self.layer_progress = LayerProgress()
         self.transfers = Downloads(history.path)
         self.connected = False
         self.pending: Review | None = None
@@ -80,6 +81,7 @@ class Desktop:
             work.update(self.progress.observe(self.history, work))
         if transfer:
             self.last_download = download
+            transfer["pace"] = self.layer_progress.observe(transfer, monotonic())
             transfer["owned"] = self.transfers.owned() == download and transfer["state"] == "running"
         return {"run": work, "download": transfer}
 

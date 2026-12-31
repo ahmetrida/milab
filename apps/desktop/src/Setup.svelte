@@ -81,7 +81,9 @@
   </div>
   <div class="group topline">
     <div class="split">
-      <button class="link" onclick={() => guide(0)}>Ollama setup guide</button>
+      <button class="link" data-focus="setup-guide" disabled={ui.connecting} onclick={() => guide(0)}>
+        Ollama setup guide
+      </button>
       <button class="link" onclick={() => external({ site: 'ollama' })}>
         Official download<ArrowUpRight size={17} />
       </button>

@@ -237,3 +237,58 @@ test('Strict Check is separate, counts only its subset and keeps all keys outsid
   expect(session.network).toEqual([])
   expect(session.errors).toEqual([])
 })
+
+test('setup returns to the same decision and six guides stay offline', async ({ page, session }) => {
+  const dialog = page.getByRole('dialog')
+  await page.locator('main').getByRole('button', { name: 'Connect Ollama' }).click()
+  await dialog.getByRole('checkbox').first().check()
+  await dialog.getByRole('button', { name: 'Ollama setup guide' }).click()
+  await expect(dialog).not.toBeVisible()
+  await page.locator('.back').click()
+  await expect(dialog.getByRole('checkbox').first()).toBeChecked()
+  await expect(dialog.getByRole('checkbox').last()).not.toBeChecked()
+  await expect(dialog.getByRole('button', { name: 'Connect Ollama' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await page.locator('#rail').getByRole('button', { name: 'Learning Hub' }).click()
+  const step = page.locator('.current-step')
+  const pick = (label: string) =>
+    page
+      .getByRole('navigation', { name: 'Guide steps' })
+      .getByRole('button', { name: new RegExp(label) })
+      .click()
+  for (const [index, count] of [6, 5, 4, 4, 5, 4].entries()) {
+    const tile = page.locator('[data-focus="course-Guides' + index + '"]')
+    await tile.click()
+    await expect(page.locator('.sequence button')).toHaveCount(count)
+    if ([0, 4, 5].includes(index)) {
+      await pick(
+        index === 0 ? 'Review the package' : index === 4 ? 'Verify before loading' : 'Verify the package'
+      )
+      for (const [os, prefix] of [
+        ['Windows', 'Get-FileHash'],
+        ['macOS', 'shasum -a 256'],
+        ['Linux', 'sha256sum']
+      ]) {
+        await page
+          .getByRole('group', { name: 'Operating system' })
+          .getByRole('button', { name: os })
+          .click()
+        await expect(step.locator('code')).toContainText(prefix)
+      }
+    } else if (index === 1) {
+      await page.getByRole('combobox', { name: 'Model variant' }).selectOption('gemma3:1b')
+      await expect(step).toContainText('Gemma')
+      await pick('Run a short test')
+      await expect(step.getByRole('button', { name: 'Set up Quick Check' })).toBeDisabled()
+    } else if (index === 3) {
+      await pick('Write a Modelfile')
+      await expect(step.locator('code')).toContainText('FROM gemma3:1b')
+      await pick('Check before creating')
+      await expect(step.getByRole('button', { name: 'Copy text' })).toHaveCount(0)
+    }
+    await page.locator('.sequence button').last().click()
+    await step.getByRole('button', { name: 'Done' }).click()
+    await expect(tile).toBeFocused()
+  }
+  expect(session.network).toEqual([])
+})

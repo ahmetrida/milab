@@ -25,6 +25,7 @@
   } from './store.svelte'
   import { external } from './runtime'
   import InventoryStatus from './InventoryStatus.svelte'
+  import ModelTerms from './ModelTerms.svelte'
   import TransferStatus from './TransferStatus.svelte'
   import { modelSize, fits, labFor } from './models'
   import Origami from './Origami.svelte'
@@ -238,6 +239,7 @@
             {/if}
           </div>
         {/if}
+        <ModelTerms model={m} />
         <details>
           <summary>Identity and source</summary>
           <div class="group tight">
@@ -279,7 +281,7 @@
           {:else}<button
               class="secondary"
               onclick={() => {
-                ui.guideModel = ui.models.filter((r) => r.source).indexOf(m)
+                ui.guideModel = m.tag
                 guide(1)
               }}
             >

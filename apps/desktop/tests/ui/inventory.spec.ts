@@ -348,3 +348,35 @@ test('explains a specific format and separate memory budgets without a download'
   expect(session.network).toEqual([])
   expect(session.errors).toEqual([])
 })
+
+test('download consent shows the exact offline licence before transfer and respects installed tags', async ({
+  page,
+  session
+}) => {
+  const state = await inventory(page)
+  state.tags = [tag]
+  await connect(page)
+  await nav(page, 'Model Library')
+  for (const [name, licence] of [
+    [fallback, 'Apache'],
+    ['gemma3:1b', 'Gemma']
+  ]) {
+    await page.locator('[data-model="' + name + '"]').click()
+    await page.locator('.model-panel').getByRole('button', { name: 'Review download' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText(name)
+    await dialog.locator('summary').filter({ hasText: 'Read offline' }).click()
+    await expect(dialog.getByRole('region', { name: new RegExp(licence) })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(dialog).not.toBeVisible()
+  }
+  await nav(page, 'Learning Hub')
+  await page.locator('[data-focus="course-Guides1"]').click()
+  await page.getByRole('combobox', { name: 'Model variant' }).selectOption(tag)
+  await page.locator('.sequence button').nth(2).click()
+  await expect(page.locator('.current-step')).toContainText('already present')
+  await page.locator('.sequence button').last().click()
+  await page.getByRole('button', { name: 'Set up Quick Check' }).click()
+  await expect(page.getByRole('combobox', { name: 'Model', exact: true })).toHaveValue(tag)
+  expect(session.errors).toEqual([])
+})

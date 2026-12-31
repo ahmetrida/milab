@@ -108,10 +108,43 @@
           requests only. Thinking can reach the limit without producing an answer. Final scores depend on
           the completed run and its answer key.
         </p>
-      {:else if download}<p class="small">
-          Ollama can reuse existing layers. The bar shows reported layer progress. Installation requires a
-          matching model digest.
-        </p>{/if}
+      {:else if download}
+        {#if active && !stopping && !quiet && download.stage === 'Downloading Layers'}
+          {#if download.completed >= download.total}
+            <p class="copy">
+              All reviewed bytes reported. Waiting for Ollama and the installed model check.
+            </p>
+          {:else if download.pace}
+            <p class="copy">
+              {bytes(download.pace.bytes_per_second)}/s of layer progress · about
+              {download.pace.seconds_left < 60
+                ? Math.ceil(download.pace.seconds_left / 5) * 5 + ' seconds'
+                : Math.ceil(download.pace.seconds_left / 60) + ' min'} left before verification
+            </p>
+          {:else}
+            <p class="small">Waiting for steady progress before estimating time.</p>
+          {/if}
+        {/if}
+        <p class="small">
+          Ollama can reuse stored layers. Reported progress may exceed the network transfer rate.
+          Installation requires a matching model digest.
+        </p>
+        <details>
+          <summary>Transfer details</summary>
+          <dl>
+            <dt>Model</dt>
+            <dd>{download.model}</dd>
+            <dt>Registry</dt>
+            <dd>registry.ollama.ai</dd>
+            <dt>Reported layer bytes</dt>
+            <dd>{number(download.completed)} / {number(download.total)}</dd>
+          </dl>
+          <p class="small">
+            Estimates exclude the final registry and installation checks. Stopping can leave layers in
+            Ollama’s storage.
+          </p>
+        </details>
+      {/if}
     </div>
     {#if problem && !storagePending}<p class="callout warn" role="alert">{problem}</p>{/if}
     {#if download && !active && status !== 'complete'}

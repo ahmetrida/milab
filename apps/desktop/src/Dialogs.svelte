@@ -30,6 +30,7 @@
   import { graphicsNote, staleHint } from './readings'
   import { external, refresh, discard, start, download, cancel } from './runtime'
   import Finder from './Finder.svelte'
+  import ModelTerms from './ModelTerms.svelte'
   import FitDetails from './FitDetails.svelte'
   import VariantReview from './VariantReview.svelte'
   import Setup from './Setup.svelte'
@@ -286,12 +287,15 @@
             <dt>Source</dt>
             <dd>registry.ollama.ai</dd>
             <dt>Variant</dt>
-            <dd>{model.tag}</dd>
+            <dd>{model.tag} · {model.quant || 'Format unconfirmed'}</dd>
+            <dt>Layers and configuration</dt>
+            <dd>{number(model.size)} bytes</dd>
             <dt>Destination</dt>
             <dd>Ollama’s configured model storage</dd>
             <dt>Free space estimate</dt>
             <dd>{ui.readingsStale ? 'Refresh to check' : bytes(ui.device?.disk_free)}</dd>
           </dl>
+          <ModelTerms {model} />
           <details><summary>Expected SHA-256</summary><code>{model.manifest}</code></details>
           <button class="link left" onclick={() => external({ site: 'model', tag: ui.parameter })}>
             Model source and terms<ArrowUpRight size={16} />

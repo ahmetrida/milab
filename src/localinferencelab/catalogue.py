@@ -10,7 +10,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from .hardware import MIB
 from .preflight import MIN_AVAILABLE_RAM_BYTES
 
-REVIEWED = date(2026, 12, 24)
+REVIEWED = date(2026, 12, 31)
 PURPOSES = {
     "everyday": "Everyday",
     "coding": "Coding",
@@ -38,16 +38,16 @@ class Model:
 MODELS = {
     model.tag: model for model in (
         Model("smollm2:135m", "SmolLM2 135M", ("everyday", "writing"),
-              "Compact instruction model for short, simple prompts.", 270898111, 270885952,
+              "Compact instruction model for short, simple prompts.", 270898672, 270885952,
               "9077fe9d2ae1a4a41a868836b56b8163731a8fe16621397028c2c76f838c6907"),
         Model("qwen2.5:0.5b", "Qwen 2.5 0.5B", ("everyday", "writing"),
-              "General instruction model with a small download.", 397820829, 397807936,
+              "General instruction model with a small download.", 397821319, 397807936,
               "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67"),
         Model("qwen2.5-coder:1.5b", "Qwen 2.5 Coder 1.5B", ("coding",),
-              "Code-focused family. Test outputs before reuse.", 986061602, 986048576,
+              "Code-focused family. Test outputs before reuse.", 986062089, 986048576,
               "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668"),
         Model("gemma3:1b", "Gemma 3 1B", ("everyday", "writing", "research", "reasoning"),
-              "Small general model for trying prompts. Verify claims and reasoning independently.", 806067267, 806058400,
+              "Small general model for trying prompts. Verify claims and reasoning independently.", 806067407, 806058400,
               "97558784bdc9175075a72655bf360b15da17df6b3b9e5182af9f8c0c8e58ba7c"),
     )
 }

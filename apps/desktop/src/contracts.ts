@@ -128,6 +128,7 @@ export interface Job {
   owned: boolean
 }
 export interface Transfer {
+  pace?: { bytes_per_second: number; seconds_left: number } | null
   id: string
   state: string
   stage: string
