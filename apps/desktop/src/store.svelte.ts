@@ -112,6 +112,7 @@ export const ui = $state({
   dismissedRun: '',
   dismissedTransfer: '',
   prefWarning,
+  prefWriteFailed: false,
   drawer: false,
   theme: osTheme.matches,
   reduce: osMotion.matches,
@@ -219,9 +220,14 @@ export const primaryOS = () => (ui.device?.os === 'Darwin' ? 'macOS' : ui.device
 export function persist() {
   try {
     localStorage.setItem(preferenceKey, JSON.stringify(prefs))
+    ui.prefWriteFailed = false
   } catch {
-    ui.prefWarning = true
+    ui.prefWriteFailed = true
   }
+}
+export async function preferenceFeedback(success: string) {
+  await tick()
+  if (!ui.prefWriteFailed) toast(success)
 }
 export const number = (x: number | null | undefined, places = 1) =>
   x != null && Number.isFinite(x)

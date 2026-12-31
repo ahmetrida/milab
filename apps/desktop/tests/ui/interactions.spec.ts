@@ -292,3 +292,70 @@ test('setup returns to the same decision and six guides stay offline', async ({ 
   }
   expect(session.network).toEqual([])
 })
+
+test('profile checks, offline documents and updates work without a runtime', async ({ page, session }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.locator('#rail').getByRole('button', { name: 'Settings' }).click()
+  await button('Recovery and updates').click()
+  await button('Check local profile').click()
+  await expect(page.getByText('Readable', { exact: true })).toHaveCount(3)
+  await button('Verify Meridian').click()
+  await page.locator('.back').click()
+  await expect(button('Verify Meridian')).toBeFocused()
+  await button('About Meridian').click()
+  const documents = page.locator('.docs button')
+  await expect(documents).toHaveCount(8)
+  for (const item of await documents.all()) {
+    const title = (await item.innerText()).trim()
+    await item.click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: title, exact: true })).toBeVisible()
+    if (title === 'Third-Party Licence Notices') {
+      await expect(dialog).toContainText('THIRD-PARTY-NOTICES.txt')
+      await expect(dialog.locator('summary')).toHaveCount(7)
+    }
+    await dialog.getByRole('button', { name: 'Done' }).click()
+    await expect(item).toBeFocused()
+  }
+  expect(session.network).toEqual([])
+})
+
+test('failed preference writes can be retried and resetting defaults leaves a live plan intact', async ({
+  page,
+  session
+}) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const nav = (name: string) => page.locator('#rail').getByRole('button', { name, exact: true }).click()
+  await nav('Settings')
+  await button('Test defaults').click()
+  await page.evaluate(() => {
+    const save = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'meridian.desktop.preferences.v1') {
+        Storage.prototype.setItem = save
+        throw new DOMException('Storage unavailable', 'QuotaExceededError')
+      }
+      return save.call(this, key, value)
+    }
+  })
+  const limit = page.locator('#lab-output_tokens')
+  await limit.fill('211')
+  await button('Save defaults').click()
+  await expect(page.getByRole('alert')).toContainText('could not be saved')
+  await expect(page.getByText(/Defaults saved for new sessions/)).toHaveCount(0)
+  await button('Retry saving preferences').click()
+  await expect(button('Retry saving preferences')).toHaveCount(0)
+  await page.reload()
+  await nav('Settings')
+  await button('Test defaults').click()
+  await expect(limit).toHaveValue('211')
+  await button('Privacy and data').click()
+  await button('Reset preferences').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset preferences' }).click()
+  await button('Test defaults').click()
+  await expect(limit).toHaveValue('128')
+  await nav('Benchmark Lab')
+  await page.getByText('Advanced settings', { exact: true }).click()
+  await expect(limit).toHaveValue('211')
+  expect(session.errors).toEqual([])
+})

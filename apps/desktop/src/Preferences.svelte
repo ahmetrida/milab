@@ -1,6 +1,17 @@
 <script lang="ts">
   import { Monitor, Sun, Moon, ChevronRight, ArrowUpRight } from '@lucide/svelte'
-  import { ui, prefs, setTheme, openDialog, readDoc, toast, primaryOS, defaultsDirty } from './store.svelte'
+  import {
+    ui,
+    prefs,
+    setTheme,
+    openDialog,
+    readDoc,
+    preferenceFeedback,
+    primaryOS,
+    defaultsDirty,
+    guide
+  } from './store.svelte'
+  import Recovery from './Recovery.svelte'
   import { documents } from './documents'
   import { call, message } from './bridge'
   import { power, refresh, external } from './runtime'
@@ -14,6 +25,7 @@
     ['Local AI', 'Cpu'],
     ['Test defaults', 'SlidersHorizontal'],
     ['Privacy and data', 'ShieldCheck'],
+    ['Recovery and updates', 'RefreshCw'],
     ['About Meridian', 'Info']
   ]
   const themes = [
@@ -50,12 +62,12 @@
     const model = ui.inventory.find((m) => m.tag === tag)
     prefs.defaultModel = tag
     prefs.defaultDigest = model?.digest || ''
-    toast(tag ? 'Preferred model saved.' : 'Automatic selection restored.')
+    void preferenceFeedback(tag ? 'Preferred model saved.' : 'Automatic selection restored.')
   }
   function save() {
     if (!valid(ui.defaultsDraft)) return
     prefs.config = { ...ui.defaultsDraft }
-    toast('Defaults saved for new sessions. Your current test is unchanged.')
+    void preferenceFeedback('Defaults saved for new sessions. Your current test is unchanged.')
   }
 </script>
 
@@ -208,7 +220,9 @@
                 ? '%LOCALAPPDATA%\\LocalInferenceLab'
                 : primaryOS() === 'macOS'
                   ? '~/Library/Application Support/LocalInferenceLab'
-                  : '$XDG_DATA_HOME/LocalInferenceLab or ~/.local/share/LocalInferenceLab'}
+                  : primaryOS() === 'Linux'
+                    ? '$XDG_DATA_HOME/LocalInferenceLab or ~/.local/share/LocalInferenceLab'
+                    : 'Platform unavailable. Check the profile location before copying data.'}
           </code>
           <p>
             For a backup, close Meridian and all other LocalInferenceLab sessions before copying the
@@ -222,6 +236,23 @@
           </button>
           <button class="secondary" disabled={!!ui.jobs} onclick={() => openDialog('reset')}>
             Reset preferences
+          </button>
+        </div>
+      </section>
+    {:else if ui.setting === 'Recovery and updates'}
+      <Recovery />
+      <section class="card group">
+        <h2>Check for updates</h2>
+        <p>
+          Desktop 0.1.0 · {primaryOS()}. Meridian does not install updates automatically. Check the version,
+          operating system and release notes before switching builds.
+        </p>
+        <div class="wrap">
+          <button class="secondary" data-focus="verify-build" onclick={() => guide(5)}>
+            Verify Meridian
+          </button>
+          <button class="link" onclick={() => external({ site: 'releases' })}>
+            Open project releases<ArrowUpRight size={16} />
           </button>
         </div>
       </section>

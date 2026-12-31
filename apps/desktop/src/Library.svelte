@@ -16,7 +16,7 @@
     prefs,
     tasks,
     byTag,
-    toast,
+    preferenceFeedback,
     openDialog,
     lesson,
     guide,
@@ -74,7 +74,9 @@
     const choose = prefs.defaultModel !== m.tag || prefs.defaultDigest !== m.digest
     prefs.defaultModel = choose ? m.tag : ''
     prefs.defaultDigest = choose ? m.digest || '' : ''
-    toast(choose ? 'Preferred model saved for your next session.' : 'Automatic model selection restored.')
+    void preferenceFeedback(
+      choose ? 'Preferred model saved for your next session.' : 'Automatic model selection restored.'
+    )
   }
   function reset() {
     ui.libQuery = ''

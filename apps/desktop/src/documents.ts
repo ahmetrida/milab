@@ -70,7 +70,7 @@ export const documents: Record<string, { title: string; sections: string[][]; no
     sections: [
       [
         'Verify the source',
-        'Check the exact release, platform, filename, available checksum and publisher. Integrity checks cannot establish that a publisher is trustworthy. Keep your operating system’s protections enabled.'
+        'Check the release, platform, filename and publisher. Compare the full SHA-256 checksum against a trusted value before extracting a package. A verified source commit does not sign the executable. The Windows test executable is unsigned. Stop on a security warning and leave protections enabled.'
       ],
       [
         'If a check fails',
@@ -88,11 +88,11 @@ export const documents: Record<string, { title: string; sections: string[][]; no
     sections: [
       [
         'Included components',
-        'This interface uses Svelte, Lucide, Google Sans Flex and Google Sans Code. Tauri and its plugins provide native integration. The worker uses Python and SQLite and is built with PyInstaller. Package-level notices require verification for each distribution.'
+        'This interface uses Svelte, Lucide, Google Sans Flex and Google Sans Code. Tauri and its plugins provide native integration. The worker uses Python and SQLite and is built with PyInstaller. The Windows test ZIP includes LICENSE.txt, THIRD-PARTY-NOTICES.txt and the build input inventory build-inputs.cdx.json. Check the notices for the exact build before distribution.'
       ],
       [
         'Separate model licences',
-        'Installing Meridian does not grant rights to every model. Read the licence and usage conditions for the exact variant and Ollama installation.'
+        'Model weights are separate from Meridian. The offline copies below correspond to licence files from four listed Ollama manifests. Review the current conditions and any linked policies for the exact variant. A changed local digest may refer to a different release.'
       ]
     ],
     notices: [
@@ -134,6 +134,10 @@ export const documents: Record<string, { title: string; sections: string[][]; no
       [
         'Recover a run',
         'Check Benchmark Results before retrying. If the worker closed unexpectedly, allow up to 45 seconds for its reservation to expire. Committed trials remain in history. Avoid starting a second copy against the same profile.'
+      ],
+      [
+        'Check local storage',
+        'Open Settings, then Recovery and updates. Check local profile tests whether the app can read preferences and list saved records. The check cannot repair a database. If it fails, preserve the closed data folder and check free space and access before retrying.'
       ],
       [
         'Get help',

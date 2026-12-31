@@ -185,10 +185,9 @@
               <pre>{text}</pre>
             </details>{/each}
           {#if ui.parameter === 'help'}<div class="wrap">
-              <button class="secondary" onclick={() => guide(0)}>Setup guide</button><button
-                class="link"
-                onclick={() => external({ site: 'project' })}
-              >
+              {#if ui.ready}<button class="secondary" onclick={() => guide(0)}>
+                  Setup guide
+                </button>{/if}<button class="link" onclick={() => external({ site: 'project' })}>
                 Project on GitHub<ArrowUpRight size={16} />
               </button>
             </div>{/if}

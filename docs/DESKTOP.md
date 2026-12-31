@@ -213,3 +213,15 @@ Use a disposable profile. Keep the first attempt unaided. Record the OS, app rev
 | Repeat using the keyboard, reduced motion, a narrow window and OS scaling. | Focus is visible, controls are reachable, and no content depends on animation. |
 
 For a technical pass, use an externally installed text model, edit a decimal temperature, inspect the digest and settings, then compare repeated runs of the same variant. Record differences withheld by the method as well as differences shown. Do not interpret one machine's timings as a general model ranking.
+
+## Offline profile checks and update review
+
+In **Settings → Recovery and updates**, **Check local profile** reads preference storage and requests the first pages of history and comparisons independently. The usual expired-session recovery applies when opening history. A readable list cannot establish the integrity of every record. The check sends no model requests, opens no websites and performs no repair. If preferences cannot be saved, changes remain active in the current window. Restore access, choose **Retry saving preferences** and confirm the defaults after reopening.
+
+**Verify Meridian** opens the offline package guide. Opening the releases page is a separate action. Keep a complete copy of the closed profile, including any saved comparison index and database companion files. Webview preferences and model weights use separate storage. No schema migration is part of this change.
+
+## Model download evidence
+
+The four managed variants have offline licence files in `apps/desktop/assets/model-terms.json`. Bind each text to its manifest and licence-layer digest. When updating the catalogue, add the configuration and all listed layer sizes to the download total. Recheck the registry, copy the actual licence text unchanged and rerun the catalogue and renderer tests. A matching manifest cannot establish licence compliance or the validity of linked terms.
+
+The download display estimates time from observed changes in layer bytes over several polls. Reused layers can advance without equivalent traffic. A stall, inconsistent counters or the verification stage removes the estimate. Always check the installed digest before using the model. The setup guides present commands as text only.
