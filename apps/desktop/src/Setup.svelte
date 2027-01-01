@@ -2,6 +2,7 @@
   import { ArrowRight, Check, LoaderCircle, Plug, Power, ArrowUpRight } from '@lucide/svelte'
   import { ui, prefs, guide, readDoc, closeDialog, object } from './store.svelte'
   import { agreementVersion } from './preferences'
+  import OfflineDocuments from './OfflineDocuments.svelte'
   import { connect, refresh, power, external } from './runtime'
   let accepted = $derived(prefs.accepted === agreementVersion)
 </script>
@@ -46,7 +47,11 @@
           aria-label="I agree to the General Terms and Conditions"
         />
         <span>
-          <label for="terms">I agree to the </label><button class="link" onclick={() => readDoc('terms')}>
+          <label for="terms">I agree to the </label><button
+            class="link"
+            data-notice="terms"
+            onclick={() => readDoc('terms')}
+          >
             General Terms and Conditions
           </button>.
         </span>
@@ -59,7 +64,11 @@
           aria-label="I agree to the Usage Conditions"
         />
         <span>
-          <label for="usage">I agree to the </label><button class="link" onclick={() => readDoc('usage')}>
+          <label for="usage">I agree to the </label><button
+            class="link"
+            data-notice="usage"
+            onclick={() => readDoc('usage')}
+          >
             Usage Conditions
           </button>.
         </span>
@@ -88,19 +97,7 @@
         Official download<ArrowUpRight size={17} />
       </button>
     </div>
-    <div class="wrap small">
-      <button class="link" onclick={() => readDoc('privacy')}>Privacy</button><button
-        class="link"
-        onclick={() => readDoc('security')}
-      >
-        Safety
-      </button><button class="link" onclick={() => readDoc('third')}>Licences</button><button
-        class="link"
-        onclick={() => readDoc('help')}
-      >
-        Support
-      </button>
-    </div>
+    <OfflineDocuments agreementsShown={!accepted} />
   </div>
 {/if}
 

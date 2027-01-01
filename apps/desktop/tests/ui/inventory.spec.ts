@@ -380,3 +380,31 @@ test('download consent shows the exact offline licence before transfer and respe
   await expect(page.getByRole('combobox', { name: 'Model', exact: true })).toHaveValue(tag)
   expect(session.errors).toEqual([])
 })
+
+test('review every notice from download consent without starting a transfer or losing the selected tag', async ({
+  page,
+  session
+}) => {
+  await inventory(page)
+  await connect(page)
+  await nav(page, 'Model Library')
+  await page.locator('[data-model="' + fallback + '"]').click()
+  const trigger = page.locator('.model-panel').getByRole('button', { name: 'Review download' })
+  await trigger.press('Enter')
+  const dialog = page.getByRole('dialog')
+  const links = dialog.locator('button[data-notice]')
+  await expect(links).toHaveCount(8)
+  await page.setViewportSize({ width: 370, height: 610 })
+  for (const link of await links.all()) {
+    const title = (await link.innerText()).trim()
+    await link.press('Space')
+    await expect(dialog).toHaveAccessibleName(title)
+    await dialog.getByRole('button', { name: 'Done' }).press('Enter')
+    await expect(link).toBeFocused()
+    await expect(dialog).toContainText(fallback)
+    await expect.poll(() => dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(2)
+  }
+  await dialog.getByRole('button', { name: 'Cancel' }).press('Enter')
+  await expect(trigger).toBeFocused()
+  expect(session.network).toEqual([])
+})

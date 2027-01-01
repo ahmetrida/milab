@@ -2,6 +2,9 @@
   import { ui, readDoc, primaryOS } from './store.svelte'
   import { call } from './bridge'
   import { preferenceKey } from './preferences'
+  import { ChevronDown } from '@lucide/svelte'
+  let recoveryOpen = $state(false)
+  let backupOpen = $state(false)
 
   type Check = 'unavailable' | 'ready' | 'checking' | 'idle'
   let runs = $state<Check>('idle')
@@ -9,6 +12,11 @@
   let settings = $state<Check>('idle')
   let pending = $state(false)
   const status = { idle: 'Unchecked', ready: 'Readable', unavailable: 'Unavailable', checking: 'Checking…' }
+  let failures = $derived([
+    ...(settings === 'unavailable' ? ['preferences'] : []),
+    ...(runs === 'unavailable' ? ['benchmark history'] : []),
+    ...(comparisons === 'unavailable' ? ['saved comparisons'] : [])
+  ])
 
   async function check() {
     if (pending || ui.jobs || !ui.ready) return
@@ -57,7 +65,7 @@
         mark expired runs as interrupted. This check cannot validate every trial or backup. Nothing is sent
         to Ollama or uploaded.
       </p>
-      <dl class="facts" aria-live="polite">
+      <dl class="facts">
         <dt>Preferences</dt>
         <dd>{ui.prefWriteFailed ? 'Changes unsaved' : status[settings]}</dd>
         <dt>Benchmark history</dt>
@@ -65,40 +73,83 @@
         <dt>Saved comparisons</dt>
         <dd>{status[comparisons]}</dd>
       </dl>
-      {#if [runs, comparisons, settings].includes('unavailable')}
-        <p class="callout warn">
-          A local check failed. Close other sessions and check storage access. Keep the original profile
-          intact. Retry once access is restored.
-        </p>
-      {/if}
+      <div role="status" aria-atomic="true">
+        {#if pending}
+          Checking preferences and saved lists…
+        {:else if failures.length}
+          <p class="callout warn">
+            Meridian couldn’t read {new Intl.ListFormat('en').format(failures)}. This check didn’t delete
+            any records. Keep the original files. Check free space and folder access, then choose Check
+            local profile again.
+          </p>
+        {:else if comparisons === 'ready' && runs === 'ready'}
+          <p>
+            {ui.prefWriteFailed
+              ? 'Both saved lists opened. Retry saving preferences before closing.'
+              : 'Preferences and both saved lists opened. No further action is needed for this check.'}
+          </p>
+        {/if}
+      </div>
       {#if ui.jobs}<p>Wait for the active operation to finish before checking the profile.</p>{/if}
       <div>
-        <button class="secondary" disabled={pending || !!ui.jobs} onclick={check}>
+        <button class="secondary" aria-disabled={pending || !!ui.jobs} onclick={check}>
           Check local profile
         </button>
       </div>
     {/if}
   </div>
-  <details>
-    <summary>Recover interrupted work</summary>
-    <p>
+  <div class="group topline">
+    <button
+      class="split disclosure"
+      aria-expanded={recoveryOpen}
+      aria-controls="recovery-help"
+      onclick={() => (recoveryOpen = !recoveryOpen)}
+    >
+      Recover interrupted work<ChevronDown size={18} aria-hidden="true" />
+    </button>
+    <p hidden={!recoveryOpen} id="recovery-help">
       Allow 45 seconds after the last worker update. Open Benchmark Results and check saved trials before
       starting another run. For a stopped download, refresh Model Library first. Ollama may still be
       finishing the transfer.
     </p>
-  </details>
-  <details>
-    <summary>Back up before switching builds</summary>
-    <p>
-      Locate the data folder in Privacy and data. Close Meridian and other sessions, then copy the entire
-      folder to protected storage. Include the database, companion files and saved comparisons. Reports
-      cannot restore history. Webview preferences and Ollama models are stored separately.
-    </p>
-    <p>
-      Keep the original and the backup separate. Check compatibility before opening older data. After
-      switching, verify the saved runs and comparisons offline. If records are missing, close the app and
-      keep both copies for recovery.
-    </p>
-  </details>
+  </div>
+  <div class="group topline">
+    <button
+      class="split disclosure"
+      aria-expanded={backupOpen}
+      aria-controls="backup-help"
+      onclick={() => (backupOpen = !backupOpen)}
+    >
+      Back up before switching builds<ChevronDown size={18} aria-hidden="true" />
+    </button>
+    <div hidden={!backupOpen} id="backup-help">
+      <p>
+        Locate the data folder in Privacy and data. Close Meridian and other sessions, then copy the entire
+        folder to protected storage. Include the database, companion files and saved comparisons. Reports
+        cannot restore history. Webview preferences and Ollama models are stored separately.
+      </p>
+      <p>
+        Keep the original and the backup separate. Check compatibility before opening older data. After
+        switching, verify the saved runs and comparisons offline. If records are missing, close the app and
+        keep both copies for recovery.
+      </p>
+    </div>
+  </div>
   <div><button class="link" onclick={() => readDoc('help')}>Help &amp; Support</button></div>
 </section>
+
+<style>
+  .disclosure {
+    text-align: left;
+    min-height: 44px;
+    font-weight: 560;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+  .disclosure[aria-expanded='true'] :global(svg) {
+    transform: rotate(180deg);
+  }
+  #backup-help p + p {
+    margin-top: 12px;
+  }
+</style>

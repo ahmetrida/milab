@@ -225,3 +225,15 @@ In **Settings → Recovery and updates**, **Check local profile** reads preferen
 The four managed variants have offline licence files in `apps/desktop/assets/model-terms.json`. Bind each text to its manifest and licence-layer digest. When updating the catalogue, add the configuration and all listed layer sizes to the download total. Recheck the registry, copy the actual licence text unchanged and rerun the catalogue and renderer tests. A matching manifest cannot establish licence compliance or the validity of linked terms.
 
 The download display estimates time from observed changes in layer bytes over several polls. Reused layers can advance without equivalent traffic. A stall, inconsistent counters or the verification stage removes the estimate. Always check the installed digest before using the model. The setup guides present commands as text only.
+
+## Review the notices for a build
+
+All eight documents are available in setup, model download review and **Settings → About Meridian**. Opening a document never grants consent. Use **Done** or Escape to return to the originating control. An external site opens only when you choose its link. Use [GitHub Security](https://github.com/ahmetrida/milab/security) for private reports.
+
+The Windows packaging step associates build inputs in `build-inputs.cdx.json` with entries in `THIRD-PARTY-NOTICES.txt`. It uses package notices first. For a missing notice, `apps/desktop/windows/inventory.py` requires a reviewed match for that exact version. On dependency updates, check the archive, publisher, revision and licence before updating any matching text or digest. A build input may be a tool used only during compilation.
+
+- The Rust packages for alloc-stdlib, tauri-plugin and WebView2 use repository notices from pinned upstream revisions. The tauri-plugin notice uses its MIT option.
+- The selectors crate uses the full MPL 2.0 text also supplied by cssparser. Its source link points to the corresponding crate version.
+- The is-reference and locate-character archives declare MIT and identify their author in package metadata. The notice separates this attribution from the standard permission text.
+
+Before distribution, compare the extracted files with the package manifest, confirm runtime redistribution rights, and review the exact notices, model policies and source availability. Automated checks verify association and integrity. They cannot establish legal approval.

@@ -25,6 +25,7 @@
   } from './store.svelte'
   import { freshPreferences } from './preferences'
   import { documents } from './documents'
+  import OfflineDocuments from './OfflineDocuments.svelte'
   import { guides } from './guides'
   import { fits } from './models'
   import { graphicsNote, staleHint } from './readings'
@@ -108,8 +109,11 @@
         }))
     ]
   })
+  let previousDocument = ''
   $effect(() => {
     const key = ui.modal
+    const returning = previousDocument
+    previousDocument = key === 'document' ? ui.parameter : ''
     if (!key) {
       if (box.open) {
         box.close()
@@ -125,6 +129,14 @@
     untrack(() =>
       tick().then(() => {
         if (!box.open || ui.modal !== key) return
+        if (returning && (key === 'setup' || key === 'download')) {
+          const link = box.querySelector<HTMLButtonElement>('[data-notice="' + CSS.escape(returning) + '"]')
+          if (link && !link.disabled) {
+            link.focus({ preventScroll: true })
+            link.scrollIntoView({ block: 'center', behavior: 'instant' })
+            return
+          }
+        }
         box.scrollTo({ top: 0 })
         box.querySelector<HTMLElement>('[data-initial],#modalHeading')?.focus({ preventScroll: true })
         if (key === 'search' || key === 'rename' || key === 'saveComparison') {
@@ -141,12 +153,21 @@
     else if (['rename', 'saveComparison', 'delete'].includes(ui.modal)) dismissEdit()
     else closeDialog()
   }
+  function handleEscape(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+    // A webview may make repeated native cancel events non-cancellable. Resolve
+    // one layer here so closing a document cannot also dismiss its parent.
+    event.preventDefault()
+    event.stopPropagation()
+    if (!event.repeat) dismiss()
+  }
 </script>
 
 <dialog
   bind:this={box}
   class={ui.modal}
   aria-labelledby="modalHeading"
+  onkeydown={handleEscape}
   oncancel={(e) => {
     e.preventDefault()
     dismiss()
@@ -184,7 +205,13 @@
               <summary>{notice}</summary>
               <pre>{text}</pre>
             </details>{/each}
-          {#if ui.parameter === 'help'}<div class="wrap">
+          {#if ui.parameter === 'security'}
+            <div>
+              <button class="link" onclick={() => external({ site: 'security' })}>
+                Open GitHub Security<ArrowUpRight size={16} />
+              </button>
+            </div>
+          {:else if ui.parameter === 'help'}<div class="wrap">
               {#if ui.ready}<button class="secondary" onclick={() => guide(0)}>
                   Setup guide
                 </button>{/if}<button class="link" onclick={() => external({ site: 'project' })}>
@@ -295,6 +322,7 @@
             <dd>{ui.readingsStale ? 'Refresh to check' : bytes(ui.device?.disk_free)}</dd>
           </dl>
           <ModelTerms {model} />
+          <OfflineDocuments />
           <details><summary>Expected SHA-256</summary><code>{model.manifest}</code></details>
           <button class="link left" onclick={() => external({ site: 'model', tag: ui.parameter })}>
             Model source and terms<ArrowUpRight size={16} />
@@ -502,6 +530,9 @@
   .modal-body {
     padding: 3px var(--inset) var(--inset);
     --gap: 20px;
+  }
+  .modal-body :global(:focus-visible) {
+    scroll-margin-block-start: 6rem;
   }
   .mini {
     gap: 4px;

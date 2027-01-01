@@ -56,8 +56,16 @@ export const documents: Record<string, { title: string; sections: string[][]; no
         'Custom drafts stay in memory while editing. Tests send prompts to local Ollama. Meridian does not write custom prompt text, answers or thinking text into native benchmark history. The runtime has its own privacy settings. Shared reports remove custom model names, detailed hardware information and custom prompt fingerprints. Inspect them before sharing.'
       ],
       [
-        'Connections',
-        'Connecting asks Ollama on 127.0.0.1 port 11434 for local metadata. A confirmed download contacts the registry and asks Ollama to retrieve model layers. Website links open in your default browser. Meridian includes no advertising or usage analytics.'
+        'When Meridian makes a connection',
+        'Connect Ollama reads local model information on 127.0.0.1 port 11434. While connected, opening the Library or Lab can refresh that information. A confirmed download contacts registry.ollama.ai and asks Ollama to retrieve model files. External links open in your browser. The sites you contact can see your IP address and the requested resource. Meridian includes no advertising or usage analytics.'
+      ],
+      [
+        'How long records stay',
+        'History and comparisons stay on this device until removed. There is no automatic expiry for saved results. Removing a record does not securely erase disk space or remove copies from backups. Protect the profile and exported files with your account and device security settings.'
+      ],
+      [
+        'What others can see in reports',
+        'A desktop report can include a matched public model name and digest, the operating system family, software versions, settings, token counts, timings and score coverage. These details can still identify a test. Review the preview before saving a copy.'
       ],
       [
         'Your controls',
@@ -78,7 +86,7 @@ export const documents: Record<string, { title: string; sections: string[][]; no
       ],
       [
         'Report a concern',
-        'Use support@ahmetrida.com for sensitive concerns. Share only the minimum details needed to reproduce the problem. Omit credentials, private prompts, profile folders and unredacted logs.'
+        'Use the project’s Security page on GitHub to report a vulnerability privately. If private reporting is unavailable, ask the maintainer for a secure contact without describing the issue publicly. Never attach credentials, private prompts, profile folders or unredacted logs.'
       ]
     ]
   },
@@ -137,11 +145,11 @@ export const documents: Record<string, { title: string; sections: string[][]; no
       ],
       [
         'Check local storage',
-        'Open Settings, then Recovery and updates. Check local profile tests whether the app can read preferences and list saved records. The check cannot repair a database. If it fails, preserve the closed data folder and check free space and access before retrying.'
+        'Open Settings, then Recovery and updates. Choose “Check local profile” to see whether Meridian can read preferences and list saved records. The check cannot repair a database. If it fails, preserve the closed data folder and check free space and access before retrying.'
       ],
       [
         'Get help',
-        'Contact support@ahmetrida.com with the operating system, Meridian version and steps to reproduce the issue. Do not send private prompts, credentials, local paths or personal information.'
+        'For an ordinary problem, use Issues on the project’s GitHub page. Include the operating system, Meridian version and what you expected to happen. Issues are public. Leave out names, local paths, private prompts and credentials. For sensitive problems, follow the Security Notice.'
       ]
     ]
   }
