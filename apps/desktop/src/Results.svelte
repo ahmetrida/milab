@@ -5,12 +5,14 @@
   import { labFor } from './models'
   import { startCompare, rename, reviewDelete } from './history'
   import type { Result } from './contracts'
+  import { trialCounts } from './trialCounts'
   import Pager from './Pager.svelte'
   import Retry from './Retry.svelte'
   import Origami from './Origami.svelte'
   let { result: r }: { result: Result } = $props()
   let page = $state(0)
   let n = $derived(r.samples.length)
+  let counts = $derived(trialCounts(r))
   const size = 15
   function compare() {
     startCompare(r)
@@ -67,12 +69,19 @@
       <p>{r.findings.score}</p>
       <p class="copy">{r.findings.limits}</p>
       {#if r.status !== 'complete'}
-        <p class="small">
-          Recorded attempts {number(r.execution.attempted)} · Failed {number(r.execution.failed)} · Cancelled
-          {number(r.execution.cancelled)} · Unrecorded {number(r.execution.unrecorded)}
-          {#if r.status === 'interrupted'}<br />An interrupted request may have started before it could be
-            saved.{/if}
-        </p>
+        <p class="small">{counts.summary}</p>
+        {#if counts.notes}<p class="small">{counts.notes}</p>{/if}
+        {#if r.execution.unrecorded || r.status === 'interrupted'}
+          <p class="small">
+            {#if r.execution.unrecorded}
+              {number(r.execution.unrecorded)} planned measured {r.execution.unrecorded === 1
+                ? 'request has'
+                : 'requests have'} no saved attempt.
+            {/if}
+            {#if r.status === 'interrupted'}An interrupted request may have started before it could be
+              saved.{/if}
+          </p>
+        {/if}
       {/if}
     </div>
     <div class="stats">
@@ -192,7 +201,7 @@
                 <th>{p.label}</th><td>{p.completed} / {p.attempted} attempted</td><td>
                   {seconds(p.median)}
                 </td><td>{seconds(p.min)}</td><td>{seconds(p.max)}</td>{#if r.evaluation_summary}<td>
-                    {p.correct} / {p.eligible}
+                    {p.eligible ? p.correct + ' / ' + p.eligible : 'No eligible answers'}
                   </td>{/if}
               </tr>{/each}
           </tbody>
@@ -210,6 +219,7 @@
         First output may include thinking. First answer requires visible text. These are stream
         observations, and frames can contain several tokens. A dash means the measurement is unavailable.
       </p>
+      {#if r.generation_rate_note}<p class="small">{r.generation_rate_note}</p>{/if}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users must be able to scroll wide evidence tables.) -->
       <div class="tablebox" role="region" aria-label="Trial evidence" tabindex="0">
         <table>

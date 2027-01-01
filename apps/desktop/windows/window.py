@@ -13,7 +13,10 @@ from time import monotonic, sleep
 from localinferencelab.history import History
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "worker"))
+from history_profile import exact_checks, legacy_comparison
 from recovery_profile import seed
+from smoke import Session
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 visit_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -93,6 +96,15 @@ def exercise(bundle: Path, work: Path):
     exe = bundle / "Meridian.exe"
     launch(exe, home, profile)
     print("Extracted Windows executable opened a fresh profile, focused the first window and closed.", flush=True)
+    # Use the extracted worker and the host's test profile. Keep both windows closed
+    # while preparing the offline comparison so the two sessions never overlap.
+    worker = bundle / "resources/worker/meridian-worker.exe"
+    store = History(profile)
+    ids = exact_checks(store)
+    earlier = legacy_comparison(store, ids)
+    with closing(Session(str(profile.parents[1]), program=worker)) as app:
+        pair = app.call("compare", ids=ids)["pairs"][0]
+        saved = app.call("save_comparison", title="Output limit check", ids=ids, method=pair["method_version"])
     # Reserve work only inside the temporary test profile and simulate an expired owner.
     key = seed(History(profile))
     with closing(sqlite3.connect(profile)) as db, db:
@@ -103,6 +115,30 @@ def exercise(bundle: Path, work: Path):
             raise ValueError("The reopened profile failed its integrity check.")
         if db.execute("SELECT count(*) FROM trials WHERE run_id=?", (key,)).fetchone() != (2,):
             raise ValueError("Saved trials changed after restart.")
+    with closing(Session(str(profile.parents[1]), program=worker)) as app:
+        result = app.call("open_comparison", id=saved["id"])["comparison"]
+        if [row["run_id"] for row in result["runs"]] != ids:
+            raise ValueError("The comparison reference changed after restart.")
+        if [row["output_token_limit"] for row in result["runs"]] != [128, 1]:
+            raise ValueError("The original output limits were lost.")
+        if result["pairs"][0]["delta_blockers"] != ["The generation settings differ."]:
+            raise ValueError("The reason for withholding differences changed.")
+        if [row["evaluation_summary"]["scored"] for row in result["runs"]] != [9, 0]:
+            raise ValueError("An ineligible answer was scored or an eligible answer was omitted.")
+        old = app.call("open_comparison", id=earlier)["comparison"]
+        if not old["legacy_notice"] or result["legacy_notice"]:
+            raise ValueError("The original comparison method was lost.")
+        for comparison, expected in ((old, 1_000_000), (result, None)):
+            prompts = comparison["pairs"][0]["prompts"]
+            speeds = [p["metrics"]["generation_tokens_per_second"]["right"]["median"] for p in prompts]
+            if speeds != [expected] * 3:
+                raise ValueError("Single-token speeds did not follow the saved method.")
+        trials = app.call("detail", id=ids[1])["samples"]
+        if len(trials) != 12 or any(row["generation_tokens_per_second"] is not None
+                                    or row["generation_ns"] != 1000 for row in trials):
+            raise ValueError("Reopened trials must preserve the counter and withhold single-token speed.")
+    print("Both saved methods retained their generation speed rules after restart.", flush=True)
+    print("The extracted Windows worker reopened the ordered comparison with both output limits.", flush=True)
     if original.read_bytes() != untouched or list(original.parent.iterdir()) != [original]:
         raise ValueError("A validation launch touched the ordinary history folder.")
     print("Windows restart recovered two committed trials and left ordinary history intact.", flush=True)

@@ -11,7 +11,7 @@ import sqlite3
 import unicodedata
 from uuid import uuid4
 
-from .comparison import COMPARISON_VERSION
+from .comparison import COMPARISON_VERSION, SUPPORTED_METHODS
 from .storage import ensure_database, utc_now
 from .workloads import lookup
 
@@ -67,6 +67,21 @@ def label(preset: str | None) -> str:
     if source:
         return source.label
     return "Saved workload" if preset else "Custom prompts"
+
+
+def recorded_output_limit(report: dict) -> int | None:
+    """Do not infer a cap from a preset, generated length or the current defaults."""
+    limit = report.get("output_token_limit")
+    if type(limit) is not int or not 1 <= limit <= 2048:
+        return None
+    options = report.get("generation_options")
+    if options is not None:
+        if not isinstance(options, dict):
+            return None
+        requested = options.get("num_predict", limit)
+        if type(requested) is not int or requested != limit:
+            return None
+    return limit
 
 
 class Saved:
@@ -128,7 +143,7 @@ class Saved:
                           "title": title_text, "revision": rev or key,
                           "model": report.get("model"), "preset": report.get("preset"),
                           "label": label(report.get("preset")), "prompt_count": report.get("prompt_count"),
-                          "repeats": report.get("repeats")})
+                          "repeats": report.get("repeats"), "output_token_limit": recorded_output_limit(report)})
         return {"items": items, "offset": offset, "limit": limit, "total": total}
 
     def run_name(self, key: str) -> dict:
@@ -157,7 +172,7 @@ class Saved:
         if [slot[0] for slot in slots] != list(range(len(slots))):
             raise ValueError(INVALID)
         problem = None
-        if row[2] != COMPARISON_VERSION:
+        if row[2] not in SUPPORTED_METHODS:
             problem = "This comparison used a different method. Its original results cannot be recalculated here."
         elif any(not status or status == "running" for _, _, status in slots):
             problem = "A source run is missing or unfinished. The saved order is preserved."

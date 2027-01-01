@@ -1,6 +1,6 @@
 """Reopen the same profile without claiming jobs that belong to another session."""
 
-from contextlib import closing
+from contextlib import closing, contextmanager
 import multiprocessing
 import os
 from pathlib import Path
@@ -123,6 +123,83 @@ class RecoveryTests(unittest.TestCase):
         self.assertIn("free space", row["error"])
         self.assertNotIn("private", str(row))
         self.assertEqual(len(self.store.get(row["run_id"])["samples"]), 2)
+
+    @patch("localinferencelab.core.available_ram_bytes", return_value=None)
+    @patch("localinferencelab.core.request", side_effect=METADATA)
+    def test_sqlite_full_then_progress_check_only_retries_the_interruption(self, request, ram):
+        # Force SQLite's real SQLITE_FULL on both the third trial and the status
+        # write. Constrain just this temporary database, never the host disk.
+        app = self.app()
+        with closing(sqlite3.connect(self.store.path)) as db:
+            db.executescript("""
+                CREATE TABLE space_probe (payload BLOB);
+                CREATE TRIGGER trial_space BEFORE INSERT ON trials WHEN NEW.sequence = 3
+                BEGIN INSERT INTO space_probe VALUES(zeroblob(131072)); END;
+                CREATE TRIGGER status_space BEFORE UPDATE OF status ON runs WHEN NEW.status = 'interrupted'
+                BEGIN INSERT INTO space_probe VALUES(zeroblob(131072)); END;
+            """)
+        original = app.history._connect
+        errors = []
+
+        @contextmanager
+        def bounded(*, write=False):
+            with original(write=write) as db:
+                # Leave room for ordinary metadata and the first two trials.
+                cap = db.execute("PRAGMA page_count").fetchone()[0] + 8
+                db.execute(f"PRAGMA max_page_count = {cap}")
+                try:
+                    yield db
+                except sqlite3.Error as exc:
+                    errors.append(exc.sqlite_errorcode)
+                    raise
+
+        with patch("localinferencelab.core.generate", side_effect=lambda *a, **k: SAMPLE.copy()) as generate:
+            with patch.object(app.history, "_connect", bounded):
+                key = app.jobs.start(model="fixture:local", prompts=["prompt"], prompt_hash="hash",
+                                     repeats=3, output_tokens=32, preset=None)
+                app.jobs._thread.join(10)
+                self.assertIsNone(app.jobs.owned())
+                state = app.execute("activity", {})["run"]
+                self.assertTrue(state["storage_pending"])
+                self.assertFalse(state["owned"])
+                self.assertFalse(state["finished"])
+                self.assertEqual((state["saved"], state["completed"]), (2, 1))
+                self.assertIn("Free space", state["error"])
+                self.assertNotIn("private", str(state))
+                self.assertEqual(app.jobs.current(), key)
+                self.assertGreaterEqual(len(errors), 2)
+                self.assertEqual(set(errors), {sqlite3.SQLITE_FULL})
+            with closing(sqlite3.connect(self.store.path)) as db:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM space_probe").fetchone(), (0,))
+                db.execute("DROP TRIGGER status_space")
+                db.execute("DROP TRIGGER trial_space")
+            restored = app.execute("activity", {})["run"]
+            self.assertTrue(restored["finished"])
+            self.assertEqual(restored["status"], "interrupted")
+            self.assertNotIn("storage_pending", restored)
+            self.assertEqual(restored["saved"], 2)
+            self.assertEqual(app.execute("activity", {})["run"], restored)
+            self.assertEqual(generate.call_count, 3)
+            self.assertEqual(request.call_count, 2)
+        self.assertEqual(self.app().execute("hello", {})["activity"]["run"]["id"], key)
+        self.assertNotIn("private", str(self.store.get(key)))
+        with closing(sqlite3.connect(self.store.path)) as db:
+            self.assertEqual(db.execute("PRAGMA integrity_check").fetchone(), ("ok",))
+
+    def test_pending_storage_recovery_respects_a_different_sessions_terminal_state(self):
+        app = self.app()
+        with (patch("localinferencelab.jobs.run", side_effect=OSError("private")),
+              patch.object(app.history, "finish", side_effect=sqlite3.OperationalError("private"))):
+            key = app.jobs.start(model="fixture:local", prompts=["prompt"], prompt_hash="hash",
+                                 repeats=1, output_tokens=32, preset=None)
+            app.jobs._thread.join(10)
+            self.assertTrue(app.jobs.state(key)["storage_pending"])
+        self.store.finish(key, "cancelled", "Cancelled by user")
+        next_key = self.store.start(self.base)
+        self.assertEqual(app.jobs.state(key)["status"], "cancelled")
+        self.assertEqual(app.jobs.current(), next_key)
+        self.assertEqual(self.store.get(key)["error"], "Cancelled by user")
+        self.assertEqual(self.store.get(next_key)["status"], "running")
 
     def test_expired_owner_cannot_commit_again_even_if_no_reader_has_recovered_the_lease(self):
         for op in ("add", "update", "finish", "renew"):

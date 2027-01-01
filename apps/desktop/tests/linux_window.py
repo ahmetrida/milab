@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 import time
 
 from localinferencelab.history import History, utc_now
+from history_profile import exact_checks
 from recovery_profile import seed
 
 ELEMENT = "element-6066-11e4-a52e-4f735466cecf"
@@ -23,7 +24,9 @@ def check(home: Path):
         port = listener.getsockname()[1]
     env = {**os.environ, "HOME": str(home), "XDG_DATA_HOME": str(home),
            "XDG_CACHE_HOME": str(home / "cache"), "XDG_CONFIG_HOME": str(home / "config"),
-           "TAURI_WEBVIEW_AUTOMATION": "true"}
+           # Mesa can otherwise finish a shader cache write while the temporary
+           # profile is being removed after WebDriver closes the window.
+           "MESA_SHADER_CACHE_DISABLE": "true", "TAURI_WEBVIEW_AUTOMATION": "true"}
     driver = Popen(["WebKitWebDriver", f"--port={port}"], env=env)
 
     def send(method, url, body=None):
@@ -59,7 +62,14 @@ def check(home: Path):
             return session + "/element/" + find(selector)[ELEMENT]
 
         def click(selector):
-            send("POST", element(selector) + "/click", {})
+            target = find(selector)
+            # The selection cards above the history list grow as runs are added.
+            # Bring the current target fully into view before a native pointer click.
+            send("POST", session + "/execute/sync", {
+                "script": "arguments[0].scrollIntoView({block:'center', inline:'nearest', behavior:'instant'})",
+                "args": [target],
+            })
+            send("POST", session + "/element/" + target[ELEMENT] + "/click", {})
 
         assert "Your device" in send("GET", element(".device h2") + "/text")
         assert "Overview" in send("GET", element("#routeTitle") + "/text")
@@ -117,6 +127,20 @@ def check(home: Path):
             assert send("GET", element("#lab-" + field) + "/property/value") == expected
         assert len(history.list()) == 2 and history.active_run_id() is None
         print("The native window prepared a draft without starting or replacing a run.", flush=True)
+
+        reference, candidate = exact_checks(history)
+        click('[data-focus="nav-compare"]')
+        for slot, (run_id, limit) in enumerate(((reference, "128 tokens"), (candidate, "1 token")), 1):
+            row = f'.main-record[data-focus="result-{run_id}"]'
+            assert f"Output limit {limit}" in send("GET", element(row) + "/text")
+            click(row)
+            assert f"Slot {slot}" in send("GET", element(row + ":disabled") + "/text")
+        click(".compare button.primary")
+        assert "generation settings differ" in send("GET", element("#blockers-0") + "/text")
+        table = 'table[aria-label="Changed settings for Run 2"]'
+        assert send("GET", element(table + " tbody td:first-of-type") + "/text") == "128 tokens"
+        assert send("GET", element(table + " tbody td:last-of-type") + "/text") == "1 token"
+        print("The native window distinguished two unnamed runs and withheld the mismatched timings.", flush=True)
     finally:
         try:
             if session:

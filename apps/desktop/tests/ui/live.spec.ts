@@ -63,11 +63,12 @@ test('reviews a real model, saves evidence and stops a second run in place', asy
   await button('Save comparison').click()
   await dialog.getByRole('textbox').fill('My first comparison')
   await dialog.getByRole('button', { name: 'Save comparison' }).click()
-  await expect(button('Open My first comparison')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Open My first comparison 2 runs/ })).toBeVisible()
   await button('Rename My first comparison').click()
   await dialog.getByRole('textbox').fill('Restart check')
   await button('Save name').click()
-  await expect(button('Open Restart check')).toBeVisible()
+  const saved = page.getByRole('button', { name: /^Open Restart check 2 runs/ })
+  await expect(saved).toBeVisible()
   await button('Stop Meridian').click()
   await expect(page.getByRole('heading', { name: 'What the runs show' })).toBeVisible()
   await button('Start Meridian').click()
@@ -78,7 +79,7 @@ test('reviews a real model, saves evidence and stops a second run in place', asy
   await page.reload()
   const nav = (name: string) => page.locator('#rail').getByRole('button', { name, exact: true }).click()
   await nav('Comparison')
-  await button('Open Restart check').click()
+  await saved.click()
   await expect(page.locator('.slots .link').first()).toHaveText('Private test <tag> Δ')
   await expect(page.getByText('Differences withheld')).toBeVisible()
   await screenshot(page, 'comparison-reopened')
@@ -108,7 +109,7 @@ test('reviews a real model, saves evidence and stops a second run in place', asy
   await expect(page.locator('.main-record')).toContainText('cancelled')
   await nav('Comparison')
   await expect(page.getByText(/Save a selection to reopen/)).toBeVisible()
-  await expect(button('Open Restart check')).toHaveCount(0)
+  await expect(saved).toHaveCount(0)
 })
 
 test('a short real run can be reviewed and copied without starting another job', async ({
@@ -130,6 +131,31 @@ test('a short real run can be reviewed and copied without starting another job',
   await page.getByText('Advanced settings', { exact: true }).click()
   const cap = page.locator('#lab-output_tokens')
   await cap.fill('1')
+  await button('Review benchmark').click()
+  await expect(dialog).toContainText('short output limit')
+  // Simulate space lost after the review. The first start never reaches the worker.
+  await page.evaluate(() => {
+    const bridge = (
+      window as unknown as {
+        __TAURI_INTERNALS__: {
+          invoke: (command: string, params: { message?: { op: string } }) => Promise<unknown>
+        }
+      }
+    ).__TAURI_INTERNALS__
+    const invoke = bridge.invoke
+    bridge.invoke = async (command, params) => {
+      if (params.message?.op === 'start') {
+        bridge.invoke = invoke
+        throw { kind: 'application', message: 'Insufficient free space for benchmark history.' }
+      }
+      return invoke(command, params)
+    }
+  })
+  await dialog.getByRole('button', { name: 'Start benchmark' }).click()
+  await expect(dialog).not.toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('Insufficient free space')
+  await expect(cap).toHaveValue('1')
+  await expect(model).toHaveValue(tag!)
   await button('Review benchmark').click()
   await expect(dialog).toContainText('short output limit')
   await dialog.getByRole('button', { name: 'Start benchmark' }).click()
@@ -159,6 +185,12 @@ test('a short real run can be reviewed and copied without starting another job',
   await page.getByRole('button', { name: /^JSON/ }).click()
   const report = JSON.parse((await page.locator('pre.report-text').textContent())!)
   expect(report.output_token_limit).toBe(1)
+  for (const trial of report.samples) {
+    if (trial.output_tokens === 1) {
+      expect(trial.generation_tokens_per_second).toBeNull()
+      expect(report.generation_rate_note).toContain('at least two generated tokens')
+    }
+  }
   expect(report.answers.truncated).toBe(reached)
   expect(report.evaluation_summary.scored).toBeLessThanOrEqual(9 - reached)
   expect(session.network).toEqual([])

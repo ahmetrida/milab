@@ -6,7 +6,7 @@ from time import monotonic
 from uuid import uuid4
 
 from .catalogue import MODELS
-from .comparison import COMPARISON_VERSION, compare_runs
+from .comparison import COMPARISON_VERSION, LEGACY_COMPARISON_VERSION, LEGACY_RATE_NOTE, SUPPORTED_METHODS, compare_runs
 from .comparison_reports import comparison_report
 from .downloads import Downloads
 from .history import History
@@ -14,9 +14,10 @@ from .jobs import Jobs
 from .library import inventory, snapshot
 from .metrics import summarize
 from .planning import Review, review
+from .preflight import check_history_space
 from .progress import Progress
 from .reports import FORMATS, shareable_report, write_report
-from .saved import identifier, label, name, run_ids
+from .saved import identifier, label, name, recorded_output_limit, run_ids
 from .workloads import LEVELS, TASKS, bank, builtins, request_counts
 
 
@@ -35,6 +36,7 @@ def local_view(report: dict) -> dict:
                 "created_at", "error", "hardware", "title", "revision"):
         public[key] = report.get(key)
     public["label"] = label(report.get("preset"))
+    public["output_token_limit"] = recorded_output_limit(report)
     public["observe_runtime"] = report.get("observe_runtime")
     return public
 
@@ -83,24 +85,26 @@ class Desktop:
         if self.jobs.current() or self.transfers.current():
             raise ValueError("Wait for the active benchmark or model transfer to finish.")
 
-    def reports(self, ids: list[str]) -> list[dict]:
+    def reports(self, ids: list[str], *, legacy_rates: bool = False) -> list[dict]:
         records = self.history.desktop_runs(ids)
         if any(record["status"] == "running" for record in records):
             raise ValueError("This benchmark is still running. Open its progress to follow it.")
-        return [summarize(record) for record in records]
+        return [summarize(record, legacy_rates=legacy_rates) for record in records]
 
     def report(self, key: str) -> dict:
         return self.reports([identifier(key)])[0]
 
-    def compare(self, ids: list[str]) -> dict:
-        reports = self.reports(run_ids(ids))
+    def compare(self, ids: list[str], *, method: str = COMPARISON_VERSION) -> dict:
+        legacy = method == LEGACY_COMPARISON_VERSION
+        reports = self.reports(run_ids(ids), legacy_rates=legacy)
         summaries = []
         for report in reports:
             item = local_view(report)
             item.pop("samples")
             item.pop("prompt_metrics")
             summaries.append(item)
-        return {"runs": summaries, "pairs": [compare_runs(reports[0], r) for r in reports[1:]]}
+        return {"runs": summaries, "legacy_notice": LEGACY_RATE_NOTE if legacy else None,
+                "pairs": [compare_runs(reports[0], r, method=method) for r in reports[1:]]}
 
     def execute(self, op: str, args: dict) -> dict:
         if op == "hello":
@@ -148,12 +152,12 @@ class Desktop:
             return self.compare(args["ids"])
         if op == "export_comparison":
             fields(args, "ids", "method", "format")
-            if args["method"] != COMPARISON_VERSION:
+            if args["method"] not in SUPPORTED_METHODS:
                 raise ValueError("This comparison method is unavailable. Review a new comparison.")
             kind = args["format"]
             if not isinstance(kind, str) or kind not in FORMATS:
                 raise ValueError("Choose a supported report format.")
-            return {"content": comparison_report(self.compare(args["ids"]), kind)}
+            return {"content": comparison_report(self.compare(args["ids"], method=args["method"]), kind)}
         if op == "export":
             fields(args, "id", "format")
             kind = args["format"]
@@ -213,8 +217,10 @@ class Desktop:
         self.require_idle()
         if op == "review":
             self.pending = None
-            self.pending = review(args)
-            return self.pending.display
+            plan = review(args)
+            check_history_space(self.history.path, plan.display["total"])
+            self.pending = plan
+            return plan.display
         if op == "start":
             fields(args, "review_id")
             key = identifier(args["review_id"])
@@ -246,7 +252,7 @@ class Desktop:
                 item = records.comparison(identifier(args["id"]))
             if item["problem"]:
                 raise ValueError(item["problem"])
-            return {"saved": item, "comparison": self.compare(item["ids"])}
+            return {"saved": item, "comparison": self.compare(item["ids"], method=item["method"])}
         if op == "save_comparison":
             fields(args, "title", "ids", "method")
             ids, title = run_ids(args["ids"]), name(args["title"])

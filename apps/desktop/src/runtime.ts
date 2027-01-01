@@ -124,7 +124,9 @@ export async function watch() {
   stopWatching()
   try {
     const data = await call('activity', {})
-    ui.pollError = ''
+    // A stopped writer cannot promise a saved status. Pause automatic polling
+    // until the user can restore space or folder access and check again.
+    ui.pollError = data.run?.storage_pending ? data.run.error || 'Check history storage.' : ''
     const before = ui.lastJob
     track(data)
     if (ui.stopped && ui.online && !ui.jobs?.owned) updateLibrary(await call('disconnect', {}))
@@ -307,6 +309,12 @@ export async function start() {
     go('work', true)
     await watch()
   })
+  if (ui.ready && ui.problem && ui.modal === 'review' && ui.review === r) {
+    // A start attempt consumes the approval even if reservation failed.
+    // Keep the draft and make the next start require a fresh review.
+    ui.lab.error = ui.problem
+    discard()
+  }
 }
 export async function download(tag: string) {
   if (!ui.online) {

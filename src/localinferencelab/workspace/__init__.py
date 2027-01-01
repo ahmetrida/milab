@@ -19,7 +19,7 @@ from ..hardware import machine_snapshot, size_label
 from ..evidence import verified_preset
 from ..history import History
 from ..metrics import summarize
-from ..preflight import MAX_PROMPT_FILE_BYTES, check_export_space, parse_prompt_input
+from ..preflight import MAX_PROMPT_FILE_BYTES, parse_prompt_input
 from ..presets import PRESETS
 from ..reports import FORMATS, shareable_report, write_report
 from .downloads import Downloads
@@ -215,7 +215,6 @@ def create_app(database: Path, port: int = 8765) -> Flask:
             if jobs.current():
                 raise ValueError("A workspace run is already active.")
             settings = _settings()
-            check_export_space(database, len(settings["prompts"]) * (settings["repeats"] + 1 + settings["cold_start"]), include_output=False)
             with task_lock:
                 if downloads.current():
                     raise ValueError("Wait for the model download to finish before benchmarking.")

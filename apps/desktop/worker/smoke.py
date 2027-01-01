@@ -14,10 +14,10 @@ PROGRAM = WORKER / ("meridian-worker.exe" if sys.platform == "win32" else "merid
 
 
 class Session:
-    def __init__(self, profile: str):
+    def __init__(self, profile: str, *, program: Path = PROGRAM):
         env = {key: os.environ[key] for key in ("PATH", "SystemRoot", "TEMP", "TMP", "WINDIR") if key in os.environ}
         env.update(HOME=profile, USERPROFILE=profile, LOCALAPPDATA=profile, XDG_DATA_HOME=profile)
-        self.process = subprocess.Popen([str(PROGRAM)], cwd=profile, env=env, stdin=subprocess.PIPE,
+        self.process = subprocess.Popen([str(program)], cwd=profile, env=env, stdin=subprocess.PIPE,
                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         self.key = 0
 

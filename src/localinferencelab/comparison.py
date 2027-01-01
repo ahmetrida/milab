@@ -4,9 +4,16 @@ from collections import Counter
 from statistics import median
 
 from .evidence import OBSERVATION_VERSION, is_measured
+from .metrics import GENERATION_RATE_NOTE, GENERATION_RATE_REQUIREMENT, supports_generation_rate
 from .workloads import matching_prompts
 
-COMPARISON_VERSION = "paired-observed-v2"
+LEGACY_COMPARISON_VERSION = "paired-observed-v2"
+COMPARISON_VERSION = "paired-observed-v3"
+SUPPORTED_METHODS = (COMPARISON_VERSION, LEGACY_COMPARISON_VERSION)
+LEGACY_RATE_NOTE = (
+    "This earlier method can show misleading generation speeds for single-token responses. "
+    "Compare the same runs with the current method to exclude those speeds."
+)
 MIN_PAIRS = 3
 
 METRICS = {
@@ -16,7 +23,16 @@ METRICS = {
     "prompt_tokens_per_second": "tokens/s",
     "generation_tokens_per_second": "tokens/s",
 }
-CONDITIONS = ("engine", "engine_version", "protocol_version", "platform", "hardware", "generation_options")
+# Only these fields block every metric. Report the actual categories that changed
+# without copying model, device or configuration values into a public reason.
+CONDITIONS = {
+    "engine": "The inference engines differ.",
+    "engine_version": "The engine versions differ.",
+    "protocol_version": "The request protocols differ.",
+    "platform": "The recorded operating system details differ.",
+    "hardware": "The recorded hardware details differ.",
+    "generation_options": "The generation settings differ.",
+}
 PRESENTATION_FIELDS = (
     "run_id", "model", "model_digest", "model_identity", "quantization", "status",
     "preset", "prompt_sha256", "prompt_count", "repeats", "observation_version", "load_policy",
@@ -81,14 +97,23 @@ def _exclude(field: str, left: dict, right: dict) -> str | None:
     return None
 
 
-def _metric(field: str, unit: str, left: dict, right: dict, blockade: str | None) -> dict:
-    left_values = [sample[field] for sample in left.values() if _value(sample, field)]
-    right_values = [sample[field] for sample in right.values() if _value(sample, field)]
+def _metric(field: str, unit: str, left: dict, right: dict, blockade: str | None, method: str) -> dict:
+    # Apply the same rule to the two observed medians and the paired delta,
+    # including raw CLI history which has not passed through summarize().
+    def unsupported(sample: dict) -> bool:
+        return (field == "generation_tokens_per_second" and method == COMPARISON_VERSION
+                and not supports_generation_rate(sample.get("output_tokens")))
+
+    left_values = [s[field] for s in left.values() if not unsupported(s) and _value(s, field)]
+    right_values = [s[field] for s in right.values() if not unsupported(s) and _value(s, field)]
     pairs = []
     excluded = Counter()
     for key in sorted(left.keys() & right.keys()):
         first, second = left[key], right[key]
-        why = _exclude(field, first, second)
+        if unsupported(first) or unsupported(second):
+            why = GENERATION_RATE_REQUIREMENT
+        else:
+            why = _exclude(field, first, second)
         if why:
             excluded[why] += 1
         else:
@@ -128,8 +153,10 @@ def _conditions_known(report: dict) -> bool:
     )
 
 
-def compare_runs(left: dict, right: dict) -> dict:
+def compare_runs(left: dict, right: dict, *, method: str = COMPARISON_VERSION) -> dict:
     """Return per-prompt observations, retaining blockers instead of producing a winner."""
+    if method not in SUPPORTED_METHODS:
+        raise ValueError("This comparison method is unavailable. Review a new comparison.")
     if left.get("run_id") is not None and left.get("run_id") == right.get("run_id"):
         raise ValueError("Select two different runs")
 
@@ -145,8 +172,7 @@ def compare_runs(left: dict, right: dict) -> dict:
     blockers = []
     if not shared_workload:
         blockers.append("Prompt fingerprints or counts do not match")
-    if any(row["field"] in CONDITIONS for row in differences):
-        blockers.append("Recorded runtime, hardware or generation settings differ")
+    blockers.extend(CONDITIONS[row["field"]] for row in differences if row["field"] in CONDITIONS)
     if not all(_conditions_known(side) for side in (left, right)):
         blockers.append("Required run conditions are unavailable")
     elif any(side["generation_options"]["seed"] == -1 for side in (left, right)):
@@ -188,13 +214,13 @@ def compare_runs(left: dict, right: dict) -> dict:
                 "prompt_index": prompt, "paired_trials": len(paired),
                 "unpaired_trials": {"left": len(first) - len(paired), "right": len(second) - len(paired)},
                 "metrics": {
-                    field: _metric(field, unit, first, second, metric_reasons[field])
+                    field: _metric(field, unit, first, second, metric_reasons[field], method)
                     for field, unit in METRICS.items()
                 },
             })
 
     return {
-        "method_version": COMPARISON_VERSION,
+        "method_version": method,
         "left": {field: left.get(field) for field in PRESENTATION_FIELDS},
         "right": {field: right.get(field) for field in PRESENTATION_FIELDS},
         "condition_differences": differences,
@@ -205,5 +231,6 @@ def compare_runs(left: dict, right: dict) -> dict:
             "Paired medians use the same usable repeats as the delta. All-trial medians may use different repeats.",
             "Recorded host fields do not establish identical GPU placement, cache, load, or thermal conditions.",
             "First-output observations are stream frames. They are not verified token boundaries.",
+            LEGACY_RATE_NOTE if method == LEGACY_COMPARISON_VERSION else GENERATION_RATE_NOTE,
         ],
     }

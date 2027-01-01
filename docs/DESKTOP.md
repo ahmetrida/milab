@@ -45,6 +45,8 @@ On an isolated CI host **without Ollama**, `python apps/desktop/tests/packaged_r
 
 After packaging the worker, run these commands from the repository root. The same sequence works in PowerShell and a POSIX shell. Stop if a command fails.
 
+The host build checks the worker staged beside the executable against the packaged worker. An incremental build can retain files removed in a newer worker. If the check reports a mismatch, use a fresh, empty Cargo target directory for the rebuild and subsequent run. Leave the existing output available for inspection. Do not mix files from different builds or change the expected fingerprint.
+
 ```sh
 cd apps/desktop
 npm ci --ignore-scripts --no-audit --no-fund
@@ -68,11 +70,19 @@ npm run test:ui
 
 These tests use a fresh local profile and the packaged engine. Only the native command transport and file picker are replaced. Set `$env:MERIDIAN_TEST_MODEL = "smollm2:135m"` in PowerShell before running them to exercise real inference if that model is installed. Omit the variable to skip live inference. The Linux desktop CI job also runs the compiled Tauri window with WebKitGTK under a private virtual display. It checks the worker, empty SQLite history, setup controls, navigation, second launch and offline report previews in a disposable profile. Windows and macOS compile the host and run native tests. Physical hardware, installers and assistive technology still need separate checks.
 
+## When history storage is low
+
+The desktop checks free space on the history drive at review and again before reserving a run. The estimate allows 1 MiB for metadata plus 2 KiB per planned trial, including warm-ups and cold starts. This check cannot reserve space or detect every quota. A refused start keeps the Lab draft. Restore space or folder access and review again.
+
+If a later write fails, Meridian stops the benchmark and counts only committed trials. If even the final status cannot be saved, the window shows **Benchmark stopped · status not saved** and pauses polling. Restore storage and choose **Check progress**. This retries the interruption record for that run only. It never repeats a generation request or replaces a terminal result from another session.
+
+If the worker already closed, the temporary notice is lost. After restoring storage, reopen history and allow the normal 45-second recovery period. If the drive is unreadable, keep the profile intact until access is restored. Do not delete the database or its companion files to make room.
+
 ## Recover saved trials
 
 1. Reopen Meridian. If the local worker stopped responding, choose **Reopen local history**. This starts offline. Review any operation that was in flight before trying it again.
 2. Choose **View progress** for active work. A session can stop only its own requests. After eight seconds without a signal, Meridian shows **Waiting for an update**. If 45 seconds pass without a signal, it marks the operation interrupted at the next check. Ollama may still be working. Refresh the Model Library before retrying a transfer.
-3. Use **Review saved trials** on Overview or open the run in **Benchmark Results**. Counts include only saved attempts. For an interrupted run Meridian cannot tell whether an unrecorded request reached the model.
+3. Use **Review saved trials** on Overview or open the run in **Benchmark Results**. The saved total includes warm-ups, cold starts and measured attempts. A run can stop during a warm-up or between requests without cancelling a measured request. For an interrupted run Meridian cannot tell whether an unrecorded request reached the model.
 4. To make a separate draft, expand **Prepare another run** and choose **Use settings in Lab**. Meridian checks the built-in workload version and prompts. A larger output limit is optional when an answer was cut off and the context permits it. Cold start stays off unless you opt in again. Custom prompt text must come from your current draft or original file.
 5. Reconnect when ready. Check the model and settings, then review before starting. A changed model requires a new selection. The earlier evidence remains available, including when different settings prevent a timing comparison.
 
@@ -93,9 +103,17 @@ The job stages only the host, its verified worker, guides, checksums and depende
 
 The first run is the reference. Each later run is compared only with that reference. The report includes all measured metrics, regardless of which one is selected on screen. Negative time differences indicate a shorter wait for the candidate. A missing difference is explained in the report. It does not imply a tie.
 
+History and comparison slots show each recorded output limit. A missing or conflicting limit is unavailable. When generation settings differ, the desktop lists the changed controls beside the reference. For example, a one-token answer can end sooner because it was cut short. The app keeps the measured times but withholds the paired difference. Expand **Exclusions** to see why individual repeats were excluded. In Exact Check, **No eligible answers** means there was nothing to grade for that prompt. A score of **0 / 3** means three answers were graded and none matched.
+
 Comparison JSON uses `meridian-comparison-v1` with ordered runs, per-reference pairs, method and redaction versions. It uses zero-based prompt indices. HTML and comparison CSV display one-based prompt numbers. CSV includes units and one row per prompt and metric, or a summary row when a pair has no aligned measurements. Single-run CSV keeps the original zero-based index and has one row per trial. None of these reports is a restorable history backup.
 
-Choosing export during a linked deletion cancels the pending confirmation. A subsequent deletion requires a new review. Earlier comparison methods and missing sources remain unavailable for export.
+Choosing export during a linked deletion cancels the pending confirmation. A subsequent deletion requires a new review. Missing sources and unsupported methods remain unavailable for export.
+
+### Single-token responses and earlier comparisons
+
+The runtime can report a tiny positive generation time for a single token. A single token has no interval between tokens. Meridian keeps the count and duration but leaves **Generation speed** blank in CSV, null in JSON and unavailable in the app and HTML. This depends on the number actually generated, even when the requested limit is higher. The stop reason and answer evidence still determine scoring. Prompt speed, elapsed time and time to first answer are independent measurements.
+
+Current comparisons use `paired-observed-v3`. Both observed medians and paired generation speeds require at least two generated tokens per trial. Open a saved `paired-observed-v2` comparison to see its earlier calculations and a warning about one-token speeds. Exports keep the displayed method. Choose **Compare with current method** to recalculate offline in the same order. **Save comparison** creates a separate entry. The old selection, its name and all source trials stay intact.
 
 ## Session contract
 

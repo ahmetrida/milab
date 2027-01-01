@@ -162,6 +162,37 @@ class DesktopTests(unittest.TestCase):
             content = self.app.execute("export", {"id": key, "format": kind})["content"]
             self.assertNotIn("private-", content)
 
+    @patch("localinferencelab.planning.inventory", return_value=INVENTORY)
+    @patch("localinferencelab.planning.request", return_value={"capabilities": ["completion"]})
+    @patch("localinferencelab.preflight.shutil.disk_usage")
+    def test_low_space_at_review_or_start_never_reserves_a_run(self, usage, show, inventory):
+        self.app.connected = True
+        # Enough for all nine repeats and three warm-ups, but not three unloaded trials.
+        usage.return_value.free = 1024**2 + 12 * 2048
+        plan = self.app.execute("review", PLAN)
+        usage.assert_called_once_with(self.path.parent)
+        with self.assertRaisesRegex(ValueError, "free space for benchmark history"):
+            self.app.execute("review", {**PLAN, "cold_start": True})
+        with self.assertRaisesRegex(ValueError, "expired"):
+            self.app.execute("start", {"review_id": plan["review_id"]})
+        plan = self.app.execute("review", PLAN)
+        usage.return_value.free -= 1
+        with patch("localinferencelab.jobs.run") as run:
+            with self.assertRaisesRegex(ValueError, "free space for benchmark history"):
+                self.app.execute("start", {"review_id": plan["review_id"]})
+            usage.return_value.free += 1
+            with self.assertRaisesRegex(ValueError, "expired"):
+                self.app.execute("start", {"review_id": plan["review_id"]})
+            run.assert_not_called()
+        self.assertEqual(self.history.list(), [])
+        self.assertIsNone(self.app.jobs.current())
+        self.assertEqual(self.app.execute("review", PLAN)["total"], 12)
+        usage.side_effect = PermissionError("private path")
+        with self.assertRaisesRegex(ValueError, "Check folder access") as error:
+            self.app.execute("review", PLAN)
+        self.assertNotIn("private", str(error.exception))
+        self.assertIsNone(self.app.pending)
+
     def test_planned_trials_are_available_offline_and_match_review(self):
         counts = {"prompts": 3, "repeats": 3, "cold_start": True}
         estimate = self.app.execute("estimate", counts)

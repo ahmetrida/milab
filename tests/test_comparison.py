@@ -1,7 +1,8 @@
 import unittest
 from copy import deepcopy
 
-from localinferencelab.comparison import compare_runs
+from localinferencelab.comparison import COMPARISON_VERSION, LEGACY_COMPARISON_VERSION, compare_runs
+from localinferencelab.metrics import GENERATION_RATE_REQUIREMENT
 from localinferencelab.workloads import custom_prompt_identity
 
 
@@ -36,6 +37,46 @@ def run_fixture(run_id: str) -> dict:
 
 
 class ComparisonTests(unittest.TestCase):
+    def test_one_token_with_normal_stop_only_withholds_generation_speed(self):
+        first, second = run_fixture("a"), run_fixture("b")
+        for side in (first, second):
+            for sample in side["samples"]:
+                sample.update(output_tokens=1, generation_ns=1000, generation_tokens_per_second=1_000_000,
+                              prompt_tokens=1, prompt_tokens_per_second=75)
+        before = deepcopy((first, second))
+        current = compare_runs(first, second)
+        self.assertEqual(current["method_version"], COMPARISON_VERSION)
+        metrics = current["prompts"][0]["metrics"]
+        rate = metrics["generation_tokens_per_second"]
+        self.assertEqual(rate["excluded_pairs"], {GENERATION_RATE_REQUIREMENT: 3})
+        for key in ("left", "right", "paired_left", "paired_right"):
+            self.assertEqual(rate[key], {"count": 0, "median": None, "range": None})
+        self.assertIsNone(rate["median_paired_delta_right_minus_left"])
+        for field in ("elapsed_ns", "first_answer_ns", "first_output_ns", "prompt_tokens_per_second"):
+            self.assertEqual(metrics[field]["median_paired_delta_right_minus_left"], 0)
+        original = compare_runs(first, second, method=LEGACY_COMPARISON_VERSION)
+        old = original["prompts"][0]["metrics"]["generation_tokens_per_second"]
+        self.assertEqual(old["left"]["median"], 1_000_000)
+        self.assertEqual(old["paired_measurements"], 3)
+        self.assertEqual((first, second), before)
+        with self.assertRaisesRegex(ValueError, "method"):
+            compare_runs(first, second, method="unknown")
+
+    def test_one_unusable_count_does_not_hide_unaffected_observations_or_pairs(self):
+        for value in (1, 0, None, False, 2.0, "9", -1):
+            with self.subTest(count=value):
+                first, second = run_fixture("a"), run_fixture("b")
+                for side in (first, second):
+                    side["samples"].append({**side["samples"][1], "repeat": 4})
+                first["samples"][2].update(output_tokens=value, generation_tokens_per_second=1_000_000)
+                result = compare_runs(first, second)
+                rate = result["prompts"][0]["metrics"]["generation_tokens_per_second"]
+                self.assertEqual(rate["left"], {"count": 3, "median": 25, "range": [25, 25]})
+                self.assertEqual(rate["right"]["count"], 4)
+                self.assertEqual(rate["paired_measurements"], 3)
+                self.assertEqual(rate["median_paired_delta_right_minus_left"], 0)
+                self.assertEqual(rate["excluded_pairs"], {GENERATION_RATE_REQUIREMENT: 1})
+
     def test_pairs_repeats_excludes_warmups_and_reports_right_minus_left(self):
         first, second = run_fixture("a"), run_fixture("b")
         second["samples"].reverse()
@@ -55,11 +96,25 @@ class ComparisonTests(unittest.TestCase):
         second["generation_options"]["num_ctx"] = 4096
         result = compare_runs(first, second)
         self.assertIn("generation_options", [item["field"] for item in result["condition_differences"]])
-        self.assertTrue(result["delta_blockers"])
+        self.assertEqual(result["delta_blockers"], ["The generation settings differ."])
         metric = result["prompts"][0]["metrics"]["elapsed_ns"]
         self.assertIsNone(metric["median_paired_delta_right_minus_left"])
         self.assertEqual(metric["paired_measurements"], 3)
         self.assertEqual(metric["left"]["median"], 300)
+
+    def test_only_the_recorded_mismatches_are_named_and_their_values_stay_private(self):
+        first, second = run_fixture("a"), run_fixture("b")
+        second["hardware"]["processor"] = "private device"
+        second["engine_version"] = "private build"
+        second["generation_options"]["num_predict"] = 1
+        expected = ["The engine versions differ.", "The recorded hardware details differ.",
+                    "The generation settings differ."]
+        for left, right in ((first, second), (second, first)):
+            result = compare_runs(left, right)
+            self.assertEqual(result["delta_blockers"], expected)
+            for metric in result["prompts"][0]["metrics"].values():
+                self.assertIsNone(metric["median_paired_delta_right_minus_left"])
+                self.assertEqual(metric["delta_unavailable_reason"], expected[0])
 
     def test_unmatched_workload_does_not_pair_by_index(self):
         first, second = run_fixture("a"), run_fixture("b")

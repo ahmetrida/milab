@@ -44,7 +44,7 @@ test('reviews exact offline files and returns from export without approving link
     const title = 'Private notes <test> · Δ'
     await dialog.getByRole('textbox').fill(title)
     await dialog.getByRole('button', { name: 'Save comparison' }).click()
-    await expect(button('Open ' + title)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open ' + title + ' 2 runs' })).toBeVisible()
     await button('Export comparison').click()
     await expect(frame.locator('h1')).toHaveText('Comparison report')
     await expect(frame.locator('main')).toContainText('Differences withheld')

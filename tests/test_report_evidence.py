@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from localinferencelab.history import History
-from localinferencelab.metrics import summarize
+from localinferencelab.metrics import GENERATION_RATE_NOTE, summarize
 from localinferencelab.reports import shareable_report, write_report
 from test_evidence import experiment
 
@@ -20,6 +20,28 @@ def rendered(report, kind):
 
 
 class EvidenceReportTests(unittest.TestCase):
+    def test_old_one_token_rates_are_withheld_without_regrading_or_mutating_history(self):
+        report = experiment(["correct", "truncated", "incorrect"])
+        report["generation_rate_note"] = "private device"
+        for row in report["samples"][:2]:
+            row.update(output_tokens=1, generation_ns=1000, generation_tokens_per_second=1_000_000,
+                       first_answer_ns=99, prompt_tokens=1, prompt_tokens_per_second=50)
+        report["samples"][2].update(output_tokens=2, generation_ns=100_000_000, generation_tokens_per_second=20)
+        for projected in (summarize(report), shareable_report(report), json.loads(rendered(report, "json"))):
+            self.assertEqual(projected["generation_rate_note"], GENERATION_RATE_NOTE)
+            self.assertEqual([s["generation_tokens_per_second"] for s in projected["samples"]], [None, None, 20])
+        rows = list(csv.DictReader(StringIO(rendered(report, "csv"))))
+        self.assertEqual([r["generation_tokens_per_second"] for r in rows], ["", "", "20"])
+        self.assertEqual([r["grade_eligible"] for r in rows], ["True", "False", "True"])
+        self.assertEqual(rows[0]["generation_rate_note"], GENERATION_RATE_NOTE)
+        self.assertEqual((rows[0]["generation_ns"], rows[0]["first_answer_ns"]), ("1000", "99"))
+        self.assertEqual(rows[0]["prompt_tokens_per_second"], "50")
+        html = rendered(report, "html")
+        self.assertIn(GENERATION_RATE_NOTE, html)
+        self.assertNotIn("private device", html)
+        self.assertNotIn("1e+06", html)
+        self.assertEqual(report["samples"][0]["generation_tokens_per_second"], 1_000_000)
+
     def test_mixed_outcomes_are_projected_in_each_format(self):
         r = experiment(["correct"] * 3 + ["incorrect"] * 2 + ["truncated"] * 3 + ["no_answer"])
         r["samples"][1].update(response="private answer", thinking="private thinking")

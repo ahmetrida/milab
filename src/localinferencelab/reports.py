@@ -11,6 +11,7 @@ from typing import TextIO
 
 from .catalogue import MODELS
 from .evidence import INTERPRETATION_VERSION, OBSERVATION_VERSION, describe, verified_preset
+from .metrics import guard_generation_rates
 from .preflight import check_output_path
 from .workloads import lookup
 
@@ -154,6 +155,7 @@ def shareable_report(report: dict, *, include_run_id: bool = True) -> dict:
             reason = sample["done_reason"]
             row["done_reason"] = reason if reason in (None, "stop", "length", "load", "unload") else "other"
         public["samples"].append(row)
+    public.update(guard_generation_rates(public["samples"]))
     public["export_privacy"] = "contains_opted_in_answer_text" if include_answers else "hardware_and_prompt_details_redacted"
     return public
 
@@ -199,6 +201,8 @@ def _write_csv(report: dict, file: TextIO) -> None:
         "redaction_version": report.get("redaction_version"),
         "correct_over_plan_fraction": evaluation.get("correct_over_plan"),
     }
+    if report.get("generation_rate_note"):
+        summary["generation_rate_note"] = report["generation_rate_note"]
     fields = (*CSV_FIELDS, "exact_result", "cold_start", "model", "preset", "engine_version", "run_status",
               *EVIDENCE_FIELDS, *summary)
     writer = csv.DictWriter(file, fieldnames=fields)
@@ -385,6 +389,8 @@ def _write_html(report: dict, file: TextIO) -> None:
     preset = lookup(report.get("preset"))
     workload = _display(preset.label) if preset else "Custom or unverified workload"
     notes = "".join(f"<li>{_display(note)}</li>" for note in report.get("limits", REPORT_LIMITS))
+    if report.get("generation_rate_note"):
+        notes += f'<li>{_display(report["generation_rate_note"])}</li>'
     median = report.get("median_elapsed_seconds")
     median_label = "Unavailable" if median is None else f"{median:.6g} s"
     findings = report.get("findings") or {}

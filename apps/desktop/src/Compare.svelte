@@ -4,10 +4,12 @@
   import { clearComparison } from './history'
   import SavedComparisons from './SavedComparisons.svelte'
   import { metricName, measurement, words } from './format'
+  import { changedSettings, conditionValue, limitsDiffer, outputLimit } from './conditions'
   import { call, message } from './bridge'
   let busy = $state(false),
     error = $state('')
   let comparison = $derived(ui.comparison)
+  let rateNote = $derived(comparison?.runs.find((run) => run.generation_rate_note)?.generation_rate_note)
   function remove(i: number) {
     ui.selected.splice(i, 1)
     clearComparison()
@@ -23,9 +25,12 @@
     busy = true
     error = ''
     const ids = ui.selected.map((row) => row.run_id)
+    const savedId = ui.group?.id
     try {
       const compared = await call('compare', { ids })
-      if (ui.selected.map((row) => row.run_id).join() === ids.join()) ui.comparison = compared
+      if (ui.group?.id !== savedId || ui.selected.map((row) => row.run_id).join() !== ids.join()) return
+      if (ui.group && ui.group.method !== compared.pairs[0].method_version) ui.group = null
+      ui.comparison = compared
     } catch (e) {
       error = message(e)
     } finally {
@@ -74,7 +79,9 @@
           </div>
         </div>
         <button class="link left" onclick={() => detail(row.run_id)}>{row.title || row.model}</button>
-        <small>{row.title ? row.model + ' · ' : ''}{row.label}</small><small>
+        <small>{row.title ? row.model + ' · ' : ''}{row.label}</small>
+        <small>{outputLimit(row)}</small>
+        <small>
           {when(row.created_at)} · {row.run_id.slice(0, 8)}
         </small>
       </div>
@@ -89,11 +96,16 @@
       {/each}
     {/if}
   </div>
+  {#if comparison?.legacy_notice}
+    <p class="callout warn" role="status">
+      {comparison.legacy_notice} Your saved comparison stays unchanged.
+    </p>
+  {/if}
   <div class="split">
     <button class="link" onclick={() => lesson(6)}>Why repeats matter</button>
     <button class="primary" disabled={ui.selected.length < 2 || busy} onclick={compare}>
-      {#if busy}<LoaderCircle class="spin" size={17} />{:else}<ArrowLeftRight size={17} />{/if}Compare
-      selected
+      {#if busy}<LoaderCircle class="spin" size={17} />{:else}<ArrowLeftRight size={17} />{/if}
+      {comparison?.legacy_notice ? 'Compare with current method' : 'Compare selected'}
     </button>
   </div>
   {#if error}<p class="callout error" role="alert">{error}</p>{/if}
@@ -147,16 +159,26 @@
         {#each Object.entries(metricName) as [field, label]}<option value={field}>{label}</option>{/each}
       </select>
     </label>
+    {#if ui.compareMetric === 'generation_tokens_per_second' && !comparison.legacy_notice && rateNote}
+      <p class="small" role="status">{rateNote} A dash means the speed is unavailable.</p>
+    {/if}
     <p class="small">
       Each difference is the median of matched repeats, comparison minus reference. Observed medians can
       include other repeats. A negative time difference means a shorter wait.
     </p>
   </section>
   {#each comparison.pairs as pair, i}
+    {const settingsDiffer = $derived(
+      pair.condition_differences.some((d) => d.field === 'generation_options')
+    )}
+    {const changes = $derived(
+      settingsDiffer ? changedSettings(comparison.runs[0], comparison.runs[i + 1]) : []
+    )}
+    {const details = $derived(pair.condition_differences.filter((d) => d.field !== 'generation_options'))}
     <section class="card stack">
       <h2>Run {i + 2} · {comparison.runs[i + 1].title || comparison.runs[i + 1].model}</h2>
       {#if pair.delta_blockers.length}
-        <div class="pad group tight">
+        <div class="pad group tight" id={'blockers-' + i}>
           <strong>Differences withheld</strong>
           {#each pair.delta_blockers as reason}<span>{reason}</span>{/each}
         </div>
@@ -165,6 +187,34 @@
           No prompt has enough compatible observations for this measurement. The reason appears alongside
           each prompt.
         </p>
+      {/if}
+      {#if changes.length}
+        <div class="group tight">
+          <table class="settings" aria-label={'Changed settings for Run ' + (i + 2)}>
+            <thead>
+              <tr>
+                <th scope="col">Setting</th><th scope="col">Reference</th><th scope="col">Run {i + 2}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each changes as setting}
+                <tr>
+                  <th scope="row">{setting.label}</th>
+                  <td>{setting.reference}</td>
+                  <td>{setting.candidate}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          {#if limitsDiffer(comparison.runs[0], comparison.runs[i + 1])}
+            <p class="small">
+              A lower output limit can end a request sooner by cutting off the answer. Use the same limit
+              and generation settings for a timing comparison.
+            </p>
+          {/if}
+        </div>
+      {:else if settingsDiffer}
+        <p class="small">The saved generation settings differ. The exact change is unavailable.</p>
       {/if}
       {#if pair.prompts.length}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users must be able to scroll wide evidence tables.) -->
@@ -185,8 +235,12 @@
                     {measurement(m.right.median, m.unit)}
                   </td>
                   <td>{m.paired_measurements}</td><td>
-                    {m.delta_unavailable_reason ||
-                      measurement(m.median_paired_delta_right_minus_left, m.unit)}
+                    {#if m.delta_unavailable_reason && pair.delta_blockers.includes(m.delta_unavailable_reason)}
+                      <span aria-describedby={'blockers-' + i}>Withheld</span>
+                    {:else}
+                      {m.delta_unavailable_reason ||
+                        measurement(m.median_paired_delta_right_minus_left, m.unit)}
+                    {/if}
                     {#if Object.keys(m.excluded_pairs).length}<details>
                         <summary>
                           Exclusions
@@ -204,11 +258,19 @@
       <details>
         <summary>Condition differences and method</summary>
         <div class="group">
-          {#each pair.condition_differences as d}<div class="pad">
+          {#each details as d}<div class="pad group tight">
               <strong>{words(d.field)}</strong>
-              <p>{JSON.stringify(d.left)} → {JSON.stringify(d.right)}</p>
+              <dl>
+                <dt>Reference</dt>
+                <dd>{conditionValue(d.field, d.left)}</dd>
+                <dt>Run {i + 2}</dt>
+                <dd>{conditionValue(d.field, d.right)}</dd>
+              </dl>
             </div>
-          {:else}<p>No differences were found in the available conditions.</p>{/each}
+          {/each}
+          {#if !pair.condition_differences.length}
+            <p>No differences were found in the available conditions.</p>
+          {/if}
           <code>{pair.method_version}</code>{#each pair.limits as note}<small>{note}</small>{/each}
         </div>
       </details>
@@ -256,11 +318,29 @@
   select {
     max-width: 340px;
   }
-  td {
+  .tablebox td {
     min-width: 112px;
   }
-  td:last-child {
+  .tablebox td:last-child {
     min-width: 190px;
     white-space: normal;
+  }
+  .settings {
+    table-layout: fixed;
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .settings :is(td, th) {
+    min-width: 0;
+    padding: 11px clamp(6px, 1.4vw, 15px);
+    overflow-wrap: anywhere;
+  }
+  .settings tbody th {
+    background: transparent;
+  }
+  .settings tbody tr:last-child th {
+    border-bottom: none;
   }
 </style>

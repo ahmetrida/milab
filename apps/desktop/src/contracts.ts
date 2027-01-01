@@ -102,6 +102,7 @@ export interface Review extends Counts {
   settings: Settings
 }
 export interface Job {
+  storage_pending?: boolean
   id: string
   model: string | null
   label: string
@@ -167,6 +168,7 @@ export interface Entry {
   preset: string | null
   prompt_count: number
   repeats: number
+  output_token_limit?: number | null
 }
 export interface Page<T> {
   items: T[]
@@ -195,9 +197,10 @@ export interface Trial {
   prompt_tokens?: number
   load_ns?: number
   prompt_tokens_per_second?: number
-  generation_tokens_per_second?: number
+  generation_tokens_per_second?: number | null
 }
 export interface Summary extends Entry {
+  generation_rate_note?: string
   verified_workload: boolean
   observe_runtime: boolean | null
   request_timeout_seconds?: number
@@ -223,12 +226,13 @@ export interface Summary extends Entry {
     unknown: number
   }
   execution: {
-    planned: number
+    planned: number | null
     attempted: number
     completed: number
     failed: number
-    unrecorded: number
+    unrecorded: number | null
     cancelled: number
+    interrupted: number
   }
   findings: { completion: string; score: string; limits: string }
   interpretation_version: string
@@ -237,7 +241,6 @@ export interface Summary extends Entry {
   elapsed_iqr_seconds: number | null
   timed_measured_trials: number
   run_elapsed_seconds?: number
-  output_token_limit?: number
   generation_options?: {
     temperature: number
     seed: number
@@ -275,6 +278,7 @@ interface Metric {
   excluded_pairs: Record<string, number>
 }
 export interface Comparison {
+  legacy_notice: string | null
   runs: Summary[]
   pairs: {
     method_version: string

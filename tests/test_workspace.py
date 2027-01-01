@@ -110,6 +110,34 @@ class WorkspaceTests(unittest.TestCase):
 
     @patch("localinferencelab.workspace.models", return_value=["fixture"])
     @patch("localinferencelab.jobs.run")
+    def test_insufficient_storage_prevents_a_workspace_reservation(self, run, _models):
+        token = self._token()
+        with patch("localinferencelab.jobs.check_history_space", side_effect=ValueError("History full.")) as check:
+            response = self._request(
+                "/lab", "POST", data={"csrf": token, "model": "fixture", "preset": "quick-check-v1"},
+                headers={"Origin": self.origin},
+            )
+        self.assertEqual(response.status_code, 422)
+        self.assertIn(b"History full.", response.data)
+        check.assert_called_once_with(self.database, 12)
+        run.assert_not_called()
+        self.assertEqual(History(self.database).list(), [])
+
+    @patch("localinferencelab.jobs.Jobs.state")
+    def test_storage_pending_exposes_a_manual_check_instead_of_polling_or_cancel(self, state):
+        key = "a" * 32
+        state.return_value = {"id": key, "finished": False, "storage_pending": True, "error": "History full.",
+                              "saved": 2, "total": 12}
+        page = self._request(f"/jobs/{key}")
+        self.assertEqual(page.status_code, 200)
+        for value in (b"Run Stopped", b"History full.", b"Check Progress", b"2 of 12 trials saved."):
+            self.assertIn(value, page.data)
+        self.assertNotIn(b"data-job-url", page.data)
+        self.assertNotIn(b"Request Cancellation", page.data)
+        self.assertTrue(self._request(f"/jobs/{key}/status").json["storage_pending"])
+
+    @patch("localinferencelab.workspace.models", return_value=["fixture"])
+    @patch("localinferencelab.jobs.run")
     def test_active_job_page_exposes_its_poll_url_and_trial_count(self, run, _models):
         release = Event()
         entered = Event()

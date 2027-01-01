@@ -8,6 +8,7 @@
     ui.lastKind === 'download' && ui.activity.download?.id === ui.lastJob ? ui.activity.download : null
   )
   let active = $derived(!!ui.jobs)
+  let storagePending = $derived(run?.storage_pending)
   let status = $derived(run?.status || download?.state)
   let stopping = $derived(run?.cancel_requested || download?.cancel_requested)
   let quiet = $derived(run?.awaiting_update || download?.awaiting_update)
@@ -44,29 +45,31 @@
     <div class="group progress">
       <div class="split">
         <div role="status" class="row">
-          {#if active || !status}<LoaderCircle
+          {#if storagePending}<CircleAlert size={21} />{:else if active || !status}<LoaderCircle
               class="spin"
               size={21}
             />{:else if status === 'complete'}<CircleCheck class="good" size={21} />{:else}<CircleAlert
               size={21}
             />{/if}
           <strong>
-            {active
-              ? quiet
-                ? 'Waiting for an update'
-                : stopping
-                  ? 'Stopping…'
-                  : download?.stage || 'Benchmark running'
-              : download?.stage ||
-                (
-                  {
-                    complete: 'Benchmark completed',
-                    cancelled: 'Benchmark cancelled',
-                    failed: 'Benchmark stopped',
-                    interrupted: 'Benchmark interrupted'
-                  } as Record<string, string>
-                )[status || ''] ||
-                'Checking local history…'}
+            {storagePending
+              ? 'Benchmark stopped · status not saved'
+              : active
+                ? quiet
+                  ? 'Waiting for an update'
+                  : stopping
+                    ? 'Stopping…'
+                    : download?.stage || 'Benchmark running'
+                : download?.stage ||
+                  (
+                    {
+                      complete: 'Benchmark completed',
+                      cancelled: 'Benchmark cancelled',
+                      failed: 'Benchmark stopped',
+                      interrupted: 'Benchmark interrupted'
+                    } as Record<string, string>
+                  )[status || ''] ||
+                  'Checking local history…'}
           </strong>
         </div>
         {#if run}<span class="small">{number(run.saved)} of {number(run.total)} trials saved</span>
@@ -109,9 +112,13 @@
           must match the approved variant.
         </p>{/if}
     </div>
-    {#if problem}<p class="callout warn" role="alert">{problem}</p>{/if}
+    {#if problem && !storagePending}<p class="callout warn" role="alert">{problem}</p>{/if}
     {#if active}
-      {#if quiet}
+      {#if storagePending}
+        <p>
+          These counts include only the trials already saved. Check progress to retry saving the status.
+        </p>
+      {:else if quiet}
         <p class="callout warn">
           The last session has stopped reporting progress. Meridian checks for updates for up to 45 seconds
           after its last signal. Saved trials are kept. Nothing will restart automatically.
