@@ -6,6 +6,8 @@ mod lifecycle;
 mod protocol;
 mod reports;
 mod supervisor;
+#[cfg(any(test, all(windows, feature = "windows-validation")))]
+mod validation;
 
 use files::Resource;
 use lifecycle::{Action, Close, Lifecycle};
@@ -65,9 +67,17 @@ async fn request(
 ) -> Result<Value, Failure> {
     validate(&window)?;
     let operation = state.lifecycle.begin(Action::from(&message))?;
+    let test_session =
+        cfg!(all(windows, feature = "windows-validation")) && matches!(&message, Request::Hello {});
     let result = dispatch(state.host.clone(), message).await;
     operation.observe(&result);
-    result
+    if test_session {
+        let mut startup = result?;
+        startup["windows_validation"] = Value::Bool(true);
+        Ok(startup)
+    } else {
+        result
+    }
 }
 
 #[tauri::command]
@@ -190,6 +200,13 @@ fn allow_close(app: &AppHandle) -> bool {
 }
 
 fn main() {
+    let context = tauri::generate_context!();
+    #[cfg(all(windows, feature = "windows-validation"))]
+    let context = {
+        let mut isolated = context;
+        validation::configure(isolated.config_mut());
+        isolated
+    };
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {
@@ -226,7 +243,7 @@ fn main() {
             draft,
             open_resource
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("Unable to start the Meridian desktop host");
     app.run(|app, event| match event {
         RunEvent::ExitRequested { api, .. } => {

@@ -105,6 +105,7 @@ interface JobView {
 }
 export const ui = $state({
   ready: false,
+  windowsValidation: false,
   bootError: '',
   workerLost: false,
   draftWarning: false,

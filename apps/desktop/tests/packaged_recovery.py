@@ -6,6 +6,7 @@ Only for a disposable host with no Ollama service. Nothing here ships in the app
 import argparse
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.metadata import version
 import json
 from pathlib import Path
 import socket
@@ -101,6 +102,7 @@ def check(peer, profile):
         first = start(app)
         assert app.wait_for(first)["saved"] == 12
         normal = app.call("detail", id=first)
+        assert normal["application_version"] == version("local-inference-lab")
         assert normal["evaluation_summary"]["correct"] == 9
         limited = start(app, cap=1)
         assert app.wait_for(limited)["status"] == "complete"

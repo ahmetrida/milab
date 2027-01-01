@@ -78,6 +78,12 @@ These tests use a fresh local profile and the packaged engine. Only the native c
 
 Closing the window asks before stopping owned work or discarding an unsaved custom draft. Choose **Keep working** to return. Closing does not shut down Ollama. Drafts live in the open window and cannot survive an application crash.
 
+## Windows validation package
+
+[Windows test steps](WINDOWS-TEST.md) cover the separate unsigned development ZIP. The desktop workflow builds it only for same-repository pull requests with a head branch beginning `build/windows-validation`. The additional Windows host enables the `windows-validation` Cargo feature. Tauri uses a separate application identifier for WebView2 and single-instance handling. The worker receives a fixed test subdirectory of local app data. Missing or redirected test directories cannot fall back to ordinary history.
+
+The job stages only the host, its verified worker, guides, checksums and dependency notices. It extracts the ZIP, checks its inventory, tests real window startup, duplicate launch and recovery on a disposable runner, then retains the tested ZIP for 14 days. The CycloneDX inventory describes build inputs and includes build-time crates. Distribution, installer testing, independent licence review and code signing are separate decisions. A verified Git commit does not sign the Windows executable.
+
 ## Preview and save a report
 
 1. Open a finished run in **Benchmark Results** and choose **Export**. For comparisons, choose two to five runs and click **Compare selected**, or reopen a saved comparison. Then choose **Export comparison**. Both routes work with Ollama stopped.
