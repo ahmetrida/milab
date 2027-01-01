@@ -258,6 +258,8 @@ mod tests {
             .ask(Request::History {
                 query: String::new(),
                 offset: 0,
+                status: Default::default(),
+                order: Default::default(),
             })
             .unwrap();
         assert_eq!(history["total"], 0);

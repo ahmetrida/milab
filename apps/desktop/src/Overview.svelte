@@ -493,6 +493,10 @@
     font-size: clamp(16px, 1.56cqw, 20px);
     border-radius: 22px;
   }
+  .recent strong {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
   .peek small {
     display: block;
     font-weight: 430;

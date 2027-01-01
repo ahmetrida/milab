@@ -125,8 +125,33 @@ export interface Activity {
   run: Job | null
   download: Transfer | null
 }
+export type Order = 'newest' | 'oldest'
+export type RunStatus = 'all' | 'complete' | 'running' | 'cancelled' | 'failed' | 'interrupted'
+export type RecordKind = 'run' | 'comparison'
+export interface SavedComparison {
+  id: string
+  title: string
+  revision: string
+  method: string
+  created_at: string
+  ids: string[]
+  problem: string | null
+}
+export interface Edit {
+  kind: RecordKind
+  id: string
+  title: string
+  revision: string
+}
+export interface Deletion extends Edit {
+  ids: string[]
+  token: string
+  linked: SavedComparison[]
+}
 export interface Entry {
   run_id: string
+  title: string | null
+  revision: string
   created_at: string
   model: string
   label: string
@@ -135,12 +160,14 @@ export interface Entry {
   prompt_count: number
   repeats: number
 }
-export interface HistoryPage {
-  items: Entry[]
+export interface Page<T> {
+  items: T[]
+  notice?: string
   offset: number
   limit: number
   total: number
 }
+export type HistoryPage = Page<Entry>
 export interface Trial {
   prompt_index: number
   repeat: number
@@ -260,7 +287,14 @@ export interface Commands {
   refresh: [Empty, Library]
   activity: [Empty, Activity]
   estimate: [{ prompts: number; repeats: number; cold_start: boolean }, Counts]
-  history: [{ query: string; offset: number }, HistoryPage]
+  history: [{ query: string; offset: number; status?: RunStatus; order?: Order }, HistoryPage]
+  comparisons: [{ query: string; offset: number; order: Order }, Page<SavedComparison>]
+  open_comparison: [{ id: string }, { saved: SavedComparison; comparison: Comparison }]
+  save_comparison: [{ title: string; ids: string[]; method: string }, SavedComparison]
+  rename: [Edit, { title: string; revision: string }]
+  review_delete: [{ kind: RecordKind; id: string }, Deletion]
+  discard_delete: [{ token: string }, Empty]
+  delete: [{ token: string; confirm: true; include_linked: boolean }, Empty]
   detail: [{ id: string }, Result]
   review: [Selection, Review]
   start: [{ review_id: string }, { id: string }]

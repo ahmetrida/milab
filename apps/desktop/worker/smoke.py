@@ -97,6 +97,9 @@ def check(profile: str, tag: str | None, bank: bool):
             assert status["status"] == "complete" and status["saved"] == 240, status
             assert len(app.call("detail", id=full)["prompt_metrics"]) == 120
             print("All 120 stimuli ran with one warm-up and one short measurement.", flush=True)
+        pair = app.call("compare", ids=[key, interrupted])["pairs"][0]
+        saved = app.call("save_comparison", title="Restart check", ids=[key, interrupted],
+                         method=pair["method_version"])
         app.call("disconnect")
     finally:
         app.close()
@@ -105,8 +108,9 @@ def check(profile: str, tag: str | None, bank: bool):
     try:
         page = reopened.call("history", query="exact check", offset=0)
         assert page["items"][0]["run_id"] == key
-        pair = reopened.call("compare", ids=[key, interrupted])["pairs"][0]
-        assert pair["delta_blockers"]
+        restored = reopened.call("open_comparison", id=saved["id"])
+        assert [r["run_id"] for r in restored["comparison"]["runs"]] == [key, interrupted]
+        assert restored["comparison"]["pairs"][0]["delta_blockers"]
         assert reopened.call("detail", id=interrupted)["status"] == "cancelled"
         print("Reopened the same profile and compared saved evidence while disconnected.", flush=True)
     finally:

@@ -70,6 +70,7 @@ The native host owns the process. The worker accepts one UTF-8 object per line o
 
 - Each request includes `v`, `id`, `op` and an exact `args` object. Replies contain `v`, `id` and exactly one populated field between `result` and `error`.
 - `hello`, `history`, `detail`, `compare` and `export` work disconnected. `connect` requires both acknowledgements. `refresh` rereads hardware and, when connected, local metadata. `disconnect` leaves the external runtime running.
+- `comparisons` and `open_comparison` read ordered selections offline. `save_comparison` and `rename` require valid, current sources or revisions. `review_delete` identifies the record and all affected comparisons. A confirmation expires after five minutes, is single-use, and is rejected if the reviewed links or names changed. `discard_delete` cancels it.
 - `estimate` counts requested trials without contacting a runtime. `review` validates a complete plan. `start` consumes its single-use review ID within five minutes. `discard` releases an unused plan. Custom prompts remain in process memory. The engine verifies the selected digest again before generation. The fixed provider accepts only the approved loopback routes. Requests are still subject to changes made outside Meridian, including changes to Ollama while a job is running.
 - `activity` reads committed progress. It distinguishes all saved trials from measured completions, normal answers, thinking-only output and truncation. Some counts overlap. `cancel` affects only the owned operation with that ID. `download` requires the exact allowed tag, manifest and explicit confirmation. It contacts the registry before requesting a pull. Ollama may retain layers or continue briefly after cancellation.
 - End of input signals shutdown. Only owned operations are signalled. If a process dies mid-run, committed trials remain available and the existing 45-second lease expiry marks stale work interrupted.
@@ -79,6 +80,10 @@ The input protocol accepts no filesystem paths, URLs, SQL or executable names. T
 ## Compatibility and verification
 
 History and downloads keep their existing paths and schema. Both job types acquire the history writer before checking for conflicts. The transfer row commits while that reservation is held. No copied history, migration or retention clock is started. Use only one version at a time. An older executable lacks the new coordination checks.
+
+Run titles and comparison names live in `history.sqlite3.saved.sqlite3` beside the original database. The first named edit creates this private index. Each comparison records its method and two to five run IDs in order. Missing sources and earlier methods are flagged. The desktop never substitutes another run or silently recalculates an older method. Back up the entire closed profile together. No automatic migration or recovery copy is created by this feature.
+
+Linked deletion takes the existing history writer and uses an attached SQLite transaction with rollback journals. Unsafe journal modes block deletion. The current CLI and browser reject linked deletion and direct the user to the desktop review. Older executables lack this guard. Avoid editing the same history with an older build. External reports and backups are independent. If the optional index is damaged, the desktop can still read original measurements. Preserve both files for recovery.
 
 For the full Python suite use a separate environment with `python -m pip install ".[web]"` and run `python -m unittest discover -s tests -v`. Repeat on Windows, macOS and Linux. Verify unknown hardware, missing Ollama, unsupported local variants, abrupt shutdown, working offline after setup and preserved data with a disposable copy of an existing profile. A packaged smoke check is separate from a graphical test, a physical hardware test and approval for distribution.
 
@@ -93,6 +98,8 @@ Use a disposable profile. Keep the first attempt unaided. Record the OS, app rev
 | Choose an installed model and Exact Check. Review the default plan. | Three prompts, three measured repeats and three warm-ups give 12 trials. The cold-start option adds three more. |
 | Finish the run and inspect the summary. Repeat with an output limit of one. | Completion and eligibility remain separate. A length stop cannot earn a grade. Zero eligible answers are inconclusive. |
 | Compare the two saved runs, then export a redacted report. Cancel the file picker once. | The changed limit blocks unsupported differences. No file is written on cancel. An existing report stays intact. |
+| Name the comparison, close and reopen Meridian, then select it. Rename one run and search for the new name. | The original order and reference survive. The title appears in history but stays out of redacted exports. |
+| In the disposable profile, review deletion of a linked run and cancel. Delete just the comparison. | The review lists affected comparisons. Cancel preserves both. Removing only the comparison leaves the individual records. |
 | Start a longer run, navigate away, return to progress and cancel. Stop and reconnect from the same screen. | Committed trials remain in history. The external runtime stays available. A new run requires a fresh review. |
 | Repeat using the keyboard, reduced motion, a narrow window and OS scaling. | Focus is visible, controls are reachable, and no content depends on animation. |
 

@@ -1,9 +1,18 @@
 <script lang="ts">
-  import { ArrowLeftRight, FileDown, FlaskConical, ShieldCheck, ChevronRight } from '@lucide/svelte'
+  import {
+    ArrowLeftRight,
+    FileDown,
+    FlaskConical,
+    ShieldCheck,
+    ChevronRight,
+    Pencil,
+    Trash2
+  } from '@lucide/svelte'
   import { ui, go, byTag, number, when, lesson } from './store.svelte'
   import { elapsed, seconds, words } from './format'
   import { labFor } from './models'
   import { exportReport } from './runtime'
+  import { startCompare, rename, reviewDelete } from './history'
   import type { Result, Format } from './contracts'
   import Pager from './Pager.svelte'
   import Origami from './Origami.svelte'
@@ -17,20 +26,7 @@
     ['csv', 'CSV', 'Individual trial rows for a spreadsheet or your own analysis.']
   ]
   function compare() {
-    ui.selected = [
-      {
-        run_id: r.run_id,
-        created_at: r.created_at,
-        model: r.model,
-        preset: r.preset,
-        status: r.status,
-        label: r.label,
-        prompt_count: r.prompt_count,
-        repeats: r.repeats
-      }
-    ]
-    ui.comparison = null
-    go('compare')
+    startCompare(r)
   }
 </script>
 
@@ -82,15 +78,33 @@
           <Origami art={byTag(r.model)?.art || 0} size={66} />
           <div class="group tight">
             <div class="wrap">
-              <h2>{r.model}</h2>
+              <h2>{r.title || r.model}</h2>
               <span class={['pill', { good: r.status === 'complete', warn: r.status !== 'complete' }]}>
                 {words(r.status)}
               </span>
             </div>
-            <small>{r.label} · {when(r.created_at)}</small>
+            <small>{r.title ? r.model + ' · ' : ''}{r.label} · {when(r.created_at)}</small>
           </div>
         </div>
         <div class="wrap">
+          <button
+            class="icon"
+            title="Rename run"
+            aria-label="Rename run"
+            disabled={ui.working || !!ui.jobs}
+            onclick={() => rename(r)}
+          >
+            <Pencil size={17} />
+          </button>
+          <button
+            class="icon"
+            title="Delete run"
+            aria-label="Delete run"
+            disabled={ui.working || !!ui.jobs}
+            onclick={() => reviewDelete('run', r.run_id)}
+          >
+            <Trash2 size={17} />
+          </button>
           <button class="secondary" onclick={compare}><ArrowLeftRight size={17} />Compare</button>
           <button class="primary" onclick={() => go('report', true)}><FileDown size={17} />Export</button>
         </div>
@@ -281,6 +295,10 @@
 {/if}
 
 <style>
+  .lead h2,
+  .lead small {
+    overflow-wrap: anywhere;
+  }
   .lead {
     background: radial-gradient(ellipse at 96% -20%, var(--tint), transparent 55%), var(--paper);
   }

@@ -42,6 +42,33 @@ pub struct Selection {
     run_timeout: u16,
 }
 
+#[derive(Debug, Deserialize, Serialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Order {
+    #[default]
+    Newest,
+    Oldest,
+}
+
+#[derive(Debug, Deserialize, Serialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Status {
+    #[default]
+    All,
+    Complete,
+    Running,
+    Failed,
+    Cancelled,
+    Interrupted,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Item {
+    Run,
+    Comparison,
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(
     tag = "op",
@@ -76,6 +103,41 @@ pub enum Request {
     History {
         query: String,
         offset: u32,
+        #[serde(default)]
+        order: Order,
+        #[serde(default)]
+        status: Status,
+    },
+    Comparisons {
+        query: String,
+        offset: u32,
+        order: Order,
+    },
+    OpenComparison {
+        id: String,
+    },
+    SaveComparison {
+        title: String,
+        ids: Vec<String>,
+        method: String,
+    },
+    Rename {
+        kind: Item,
+        id: String,
+        title: String,
+        revision: String,
+    },
+    ReviewDelete {
+        kind: Item,
+        id: String,
+    },
+    Delete {
+        token: String,
+        confirm: bool,
+        include_linked: bool,
+    },
+    DiscardDelete {
+        token: String,
     },
     Detail {
         id: String,
@@ -149,6 +211,18 @@ pub fn valid_id(id: &str) -> bool {
             .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
 }
 
+fn valid_title(title: &str) -> bool {
+    !title.trim().is_empty() && title.chars().count() <= 80 && !title.chars().any(char::is_control)
+}
+
+fn valid_selection(ids: &[String]) -> bool {
+    (2..=5).contains(&ids.len())
+        && ids
+            .iter()
+            .enumerate()
+            .all(|(i, id)| valid_id(id) && !ids[..i].contains(id))
+}
+
 impl Request {
     pub fn encode(&self, id: u64) -> Result<Vec<u8>, Failure> {
         let valid = match self {
@@ -161,13 +235,26 @@ impl Request {
             }
             Request::Cancel { id }
             | Request::Detail { id }
+            | Request::ReviewDelete { id, .. }
+            | Request::DiscardDelete { token: id }
+            | Request::OpenComparison { id }
             | Request::Export { id, .. }
             | Request::Start { review_id: id }
             | Request::Discard { review_id: id } => valid_id(id),
-            Request::Compare { ids } => {
-                (2..=5).contains(&ids.len()) && ids.iter().all(|s| valid_id(s))
+            Request::Compare { ids } => valid_selection(ids),
+            Request::SaveComparison { ids, method, title } => {
+                valid_selection(ids) && valid_title(title) && method.len() <= 64
             }
-            Request::History { query, .. } => query.chars().count() <= 128,
+            Request::Rename {
+                id,
+                title,
+                revision,
+                ..
+            } => valid_id(id) && valid_id(revision) && valid_title(title),
+            Request::Delete { token, confirm, .. } => *confirm && valid_id(token),
+            Request::History { query, .. } | Request::Comparisons { query, .. } => {
+                query.chars().count() <= 128
+            }
             Request::Download {
                 tag,
                 manifest,
@@ -213,6 +300,38 @@ mod tests {
             json!({"op":"shell","args":{}}),
         ] {
             assert!(serde_json::from_value::<Request>(msg).is_err());
+        }
+    }
+
+    #[test]
+    fn history_edits_need_distinct_runs_and_deletion_cannot_accept_a_path_or_run_id() {
+        let key = "a".repeat(32);
+        for value in [
+            json!({"op":"delete","args":{"id":key,"confirm":true,"include_linked":false}}),
+            json!({"op":"delete","args":{"token":key,"confirm":true,"path":"/tmp","include_linked":true}}),
+            json!({"op":"review_delete","args":{"kind":"profile","id":key}}),
+        ] {
+            assert!(serde_json::from_value::<Request>(value).is_err());
+        }
+        for request in [
+            Request::SaveComparison {
+                ids: vec![key.clone(); 2],
+                title: "Test".into(),
+                method: "method".into(),
+            },
+            Request::Rename {
+                kind: Item::Run,
+                id: key.clone(),
+                revision: key.clone(),
+                title: "a\nb".into(),
+            },
+            Request::Delete {
+                token: key,
+                confirm: false,
+                include_linked: false,
+            },
+        ] {
+            assert!(request.encode(1).is_err());
         }
     }
 
