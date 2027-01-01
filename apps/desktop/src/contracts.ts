@@ -114,6 +114,7 @@ export interface Job {
   saved: number
   error: string | null
   cancel_requested: boolean
+  awaiting_update: boolean
   owned: boolean
 }
 export interface Transfer {
@@ -124,6 +125,7 @@ export interface Transfer {
   total: number
   completed: number
   cancel_requested: number
+  awaiting_update: boolean
   error: string | null
   owned: boolean
 }
@@ -196,6 +198,10 @@ export interface Trial {
   generation_tokens_per_second?: number
 }
 export interface Summary extends Entry {
+  verified_workload: boolean
+  observe_runtime: boolean | null
+  request_timeout_seconds?: number
+  run_timeout_seconds?: number
   error?: string
   model_digest?: string
   model_identity: string

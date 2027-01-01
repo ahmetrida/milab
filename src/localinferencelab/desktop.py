@@ -28,12 +28,14 @@ def fields(args: dict, *names: str) -> None:
 def local_view(report: dict) -> dict:
     """Start from the export allowlist. Only the local window gets these extra fields."""
     public = shareable_report({**report, "includes_output_text": False})
+    public["verified_workload"] = public["preset"] is not None
     for key in ("export_privacy", "redaction_version"):
         public.pop(key, None)
     for key in ("model", "model_digest", "quantization", "engine_version", "preset", "limits",
                 "created_at", "error", "hardware", "title", "revision"):
         public[key] = report.get(key)
     public["label"] = label(report.get("preset"))
+    public["observe_runtime"] = report.get("observe_runtime")
     return public
 
 
@@ -103,6 +105,17 @@ class Desktop:
     def execute(self, op: str, args: dict) -> dict:
         if op == "hello":
             fields(args)
+            # Reopen saved evidence only. A new worker never inherits control of a
+            # previous session, a pending approval or its connection to Ollama.
+            self.pending = None
+            self.deletion = None
+            self.connected = False
+            if self.last_run is None:
+                self.last_run = self.history.latest_stopped_run()
+            if self.last_download is None:
+                recent = self.transfers.recent()
+                if recent and recent["state"] in ("interrupted", "stopped"):
+                    self.last_download = recent["id"]
             workloads = [{"id": key, "label": p.label, "prompts": p.prompts, "repeats": p.repeats,
                           "output_tokens": p.output_tokens, "keyed": bool(p.expected_answers)}
                          for key, p in builtins().items()]

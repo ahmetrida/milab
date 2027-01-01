@@ -11,10 +11,11 @@ import os
 import platform
 import time
 from pathlib import Path
+import sqlite3
 from threading import Event
 
 from .evidence import OBSERVATION_VERSION
-from .history import History, utc_now
+from .history import History, HistoryUnavailable, utc_now
 from .metrics import phase_rate, summarize
 from .ollama import (
     DEFAULT_REQUEST_TIMEOUT, RunCancelled, generate, installed_models, is_resident,
@@ -135,6 +136,7 @@ def run(
         "preset": preset,
         "evaluation": "exact-answer-v1" if expected else None,
         "runtime_observation": None,
+        "observe_runtime": observe_runtime,
         "load_policy": "unloaded_then_warmup" if cold_start else "warmup_and_repeat",
         "prompt_sha256": prompt_hash,
         "prompt_count": len(prompts),
@@ -211,19 +213,23 @@ def run(
 
             for prompt_index, prompt in enumerate(prompts):
                 for repeat in range(-1 if cold_start else 0, repeats + 1):
+                    # A stop between requests must not create a trial for a request
+                    # that was never dispatched.
+                    remaining = budget()
                     trial = {"prompt_index": prompt_index, "repeat": repeat, "warmup": repeat == 0,
                              "cold_start": repeat == -1}
                     try:
                         if repeat == -1:
                             request("/api/generate", {"model": model, "prompt": "", "keep_alive": 0, "stream": False},
-                                    timeout=budget(), cancel=stop)
+                                    timeout=remaining, cancel=stop)
                             resident = request("/api/ps", timeout=min(3, budget()), cancel=stop)
                             if is_resident(resident, model, digest):
                                 raise RuntimeError("Ollama still lists the model as resident. Cold trial withheld.")
+                            remaining = budget()
                         score = bool(expected) and repeat > 0
                         sample = generate(
                             {"model": model, "prompt": prompt, "options": options, **controls},
-                            timeout=budget(), cancel=stop, include_output=include_output or score,
+                            timeout=remaining, cancel=stop, include_output=include_output or score,
                         )
                         if score:
                             sample["exact_result"] = exact_result(
@@ -283,14 +289,23 @@ def run(
         if history is None:
             raise
         status, error = "cancelled", "Experiment cancelled. Ollama may still be completing a request."
+    except (sqlite3.Error, OSError, HistoryUnavailable):
+        if history is None:
+            raise
+        # A generated response may not have reached disk. Report only what the
+        # profile can actually reopen. A persistent outage falls back to expiry.
+        history.finish(run_id, "interrupted", "Meridian could not keep saving this run. "
+                       "Check free space and folder access. Only saved trials are shown.")
+        return summarize(history.get(run_id))
     except (ValueError, RuntimeError) as exc:
         if history is None:
             raise
         status, error = "failed", str(exc)
     report["run_elapsed_seconds"] = time.monotonic() - started
     if history is not None:
-        history.update(run_id, report)
-        status, error = history.finish(run_id, status, error)
+        if stop.is_set() and status == "complete":
+            status, error = "cancelled", "Experiment cancelled. Check saved trials before starting a new run."
+        status, error = history.finish(run_id, status, error, report=report)
     return summarize({
         **report, "run_id": run_id, "status": status, "error": error,
         "samples": samples, "includes_output_text": include_output,

@@ -81,6 +81,20 @@ class DesktopTests(unittest.TestCase):
 
     @patch("localinferencelab.planning.inventory", return_value=INVENTORY)
     @patch("localinferencelab.planning.request", return_value={"capabilities": ["completion", "thinking"]})
+    def test_new_handshake_clears_approval_and_connection_even_if_worker_survived(self, show, inventory):
+        self.app.connected = True
+        plan = self.app.execute("review", PLAN)
+        approval = {"review_id": plan["review_id"]}
+        self.assertIsNone(self.app.execute("hello", {})["library"]["version"])
+        with self.assertRaisesRegex(ValueError, "Start Local AI"):
+            self.app.execute("start", approval)
+        self.app.connected = True
+        with self.assertRaisesRegex(ValueError, "expired"):
+            self.app.execute("start", approval)
+        self.assertEqual(self.history.list(), [])
+
+    @patch("localinferencelab.planning.inventory", return_value=INVENTORY)
+    @patch("localinferencelab.planning.request", return_value={"capabilities": ["completion", "thinking"]})
     def test_review_is_single_use_and_cannot_be_modified_at_start(self, show, inventory):
         self.app.connected = True
         preview = self.app.execute("review", PLAN)

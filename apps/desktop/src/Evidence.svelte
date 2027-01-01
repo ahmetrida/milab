@@ -2,6 +2,7 @@
   import { ArrowRight, ArrowLeftRight, ChevronRight, Plus, LoaderCircle, RefreshCw } from '@lucide/svelte'
   import { ui, go, byTag, when, detail, object } from './store.svelte'
   import { call, message } from './bridge'
+  import { followRun } from './runtime'
   import type { Entry } from './contracts'
   import { clearComparison, startCompare } from './history'
   import Results from './Results.svelte'
@@ -44,7 +45,7 @@
     clearComparison()
   }
   function show(r: Entry) {
-    if (r.status === 'running') go('work', true)
+    if (r.status === 'running') followRun(r)
     else if (comparing) select(r)
     else detail(r.run_id)
   }

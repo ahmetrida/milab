@@ -36,12 +36,19 @@ export async function launch(page: Page, profile: string) {
   const network: string[] = []
   const reports: { format: string; content: string }[] = []
   const picker = { next: 'save' as 'save' | 'cancel' | 'fail' }
+  const drafts: boolean[] = []
   let sequence = 0
   const exited = once(child, 'exit')
   child.stderr.resume()
   page.on('pageerror', (err) => errors.push(err.message))
   await page.exposeFunction('testInvoke', async (command: string, params: Record<string, unknown>) => {
     let request
+    if (command === 'draft') {
+      if (typeof params.present !== 'boolean' || Object.keys(params).length !== 1)
+        throw Error('Invalid draft flag')
+      drafts.push(params.present)
+      return
+    }
     if (command === 'request') request = params.message
     else if (command === 'preview_report' || command === 'save_report') {
       const source = params.source as ReportSource
@@ -101,7 +108,7 @@ export async function launch(page: Page, profile: string) {
       clearTimeout(timeout)
     }
   }
-  return { errors, network, reports, picker, close }
+  return { errors, network, reports, picker, drafts, close }
 }
 
 type Session = Awaited<ReturnType<typeof launch>>

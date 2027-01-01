@@ -293,7 +293,7 @@
           <p>
             {r.warmups} warm-ups{r.unloaded ? ' and ' + r.unloaded + ' unloaded trials' : ''} are outside the
             measured set. {r.keyed
-              ? 'Only complete, visible answers can be graded.'
+              ? 'Exact Check grades complete, visible answers. Extra words can cause a mismatch.'
               : 'This workload measures execution and timing. It has no answer key.'}
           </p>
           <dl class="facts">

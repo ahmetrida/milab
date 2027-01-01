@@ -1,4 +1,4 @@
-import { call, message, openResource } from './bridge'
+import { call, message, onWorkerLoss, openResource } from './bridge'
 import {
   ui,
   prefs,
@@ -13,7 +13,7 @@ import {
 } from './store.svelte'
 import { workloadId } from './models'
 import { agreementVersion } from './preferences'
-import type { Activity, Destination, Library } from './contracts'
+import type { Activity, Destination, Entry, Library } from './contracts'
 
 let disconnected: Library | undefined
 const art = [0, 1, 2, 3, 4, 5, 1, 2, 1, 1, 3, 3, 7, 6, 5, 0]
@@ -32,9 +32,10 @@ function updateLibrary(value: Library) {
     ui.lab.info = 'The previous model is missing or changed. Choose an installed variant again.'
     ui.lab.model = ''
     ui.lab.digest = ''
+    ui.lab.requireSelection = true
     return
   }
-  if (!ui.lab.model) {
+  if (!ui.lab.model && !ui.lab.requireSelection) {
     const preferred = ui.inventory.find(
       (m) => m.tag === prefs.defaultModel && m.digest === prefs.defaultDigest && usable(m)
     )
@@ -58,8 +59,10 @@ export async function recent() {
 let pollTimer: ReturnType<typeof setTimeout>
 let watching = false
 let checkAgain = false
+let ownRun = ''
 function track(a: Activity) {
   ui.activity = a
+  if (a.run?.owned) ownRun = a.run.id
   if (a.run && !a.run.finished) {
     ui.jobs = {
       kind: 'run',
@@ -87,23 +90,50 @@ function track(a: Activity) {
 export function stopWatching() {
   clearTimeout(pollTimer)
 }
+onWorkerLoss((error) => {
+  stopWatching()
+  checkAgain = false
+  ui.workerLost ||= ui.ready
+  ui.ready = false
+  ui.bootError = message(error)
+  loseConnection(error)
+  ui.review = null
+  ui.deletion = null
+  ui.jobs = null
+  ownRun = ''
+  ui.activity = { run: null, download: null }
+  closeDialog(true)
+})
+
+export function followRun(entry: Entry) {
+  ui.lastJob = entry.run_id
+  ui.lastKind = 'run'
+  ui.lastModel = entry.model
+  ui.lastLabel = entry.label
+  go('work', true)
+  void watch()
+}
 export async function watch() {
+  if (!ui.ready) return
   if (watching) {
     checkAgain = true
     return
   }
   watching = true
+  ui.checkingActivity = true
   stopWatching()
   try {
     const data = await call('activity', {})
     ui.pollError = ''
     const before = ui.lastJob
     track(data)
+    if (ui.stopped && ui.online && !ui.jobs?.owned) updateLibrary(await call('disconnect', {}))
     if (before && !ui.jobs) {
       if (ui.modal === 'cancel' || ui.modal === 'stop') closeDialog(true)
-      if (ui.stopped && ui.online) updateLibrary(await call('disconnect', {}))
+      const checkConnection = data.run?.id === ownRun && data.run?.status === 'failed'
+      ownRun = ''
       await recent()
-      if (ui.lastKind === 'download' && ui.online) await refreshLibrary()
+      if ((ui.lastKind === 'download' || checkConnection) && ui.online) await refreshLibrary()
       if (ui.route !== 'work') {
         if (ui.lastKind === 'run')
           toast(
@@ -115,9 +145,10 @@ export async function watch() {
       }
     }
   } catch (e) {
-    ui.pollError = message(e)
+    if (ui.ready) ui.pollError = message(e)
   } finally {
     watching = false
+    ui.checkingActivity = false
     if (checkAgain) {
       checkAgain = false
       void watch()
@@ -128,6 +159,8 @@ export async function initialize() {
   stopWatching()
   ui.ready = false
   ui.bootError = ''
+  ui.pollError = ''
+  ui.problem = ''
   try {
     const startup = await call('hello', {})
     updateLibrary(startup.library)
@@ -135,7 +168,13 @@ export async function initialize() {
     ui.guideOS = primaryOS()
     track(startup.activity)
     await recent()
+    ui.historyRevision++
     ui.ready = true
+    ui.fault = ''
+    if (ui.workerLost) {
+      ui.workerLost = false
+      toast('Local history reopened. Connect to Ollama when you’re ready.')
+    }
     if (ui.jobs) void watch()
   } catch (e) {
     ui.bootError = message(e)
@@ -148,13 +187,13 @@ export async function runAction(action: () => Promise<void>) {
   try {
     await action()
   } catch (e) {
-    ui.problem = message(e)
+    if (!ui.bootError) ui.problem = message(e)
   } finally {
     ui.working = false
   }
 }
 export async function connect() {
-  if (ui.connecting) return
+  if (!ui.ready || ui.connecting) return
   const accepted = prefs.accepted === agreementVersion
   if (!accepted && (!ui.setupTerms || !ui.setupUse)) {
     openDialog('setup')
@@ -175,7 +214,7 @@ export async function connect() {
     toast('Connected to Ollama ' + ui.version + '.')
   } catch (e) {
     loseConnection(e)
-    if (ui.modal !== 'setup') openDialog('setup')
+    if (ui.ready && ui.modal !== 'setup') openDialog('setup')
   } finally {
     ui.connecting = false
   }
@@ -190,6 +229,7 @@ export async function disconnect() {
   })
 }
 export function power() {
+  if (!ui.ready) return
   ui.drawer = false
   if (ui.jobs?.owned) openDialog('stop')
   else if (ui.online) void disconnect()
@@ -257,6 +297,7 @@ export async function start() {
   if (!r || ui.jobs) return
   await runAction(async () => {
     const job = await call('start', { review_id: r.review_id })
+    ownRun = job.id
     ui.review = null
     ui.lastModel = r.model
     ui.lastLabel = r.label

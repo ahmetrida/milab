@@ -40,6 +40,7 @@
   import Preferences from './Preferences.svelte'
   import Dialogs from './Dialogs.svelte'
   import { initialize, power, stopWatching, watch } from './runtime'
+  import { protectDraft } from './bridge'
   import logo from '../assets/meridian.svg'
   let rail: HTMLElement, navToggle: HTMLButtonElement, timer: ReturnType<typeof setTimeout>
   let command = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
@@ -117,6 +118,26 @@
     root.classList.toggle('drawer-open', ui.drawer)
   })
   $effect(() => persist())
+  let hasDraft = $derived(
+    !!ui.lab.draft || ui.lab.custom.length > 0 || ui.modal === 'rename' || ui.modal === 'saveComparison'
+  )
+  $effect(() => {
+    let active = true
+    protectDraft(hasDraft).then(
+      () => {
+        if (active) ui.draftWarning = false
+      },
+      () => {
+        if (active) ui.draftWarning = true
+      }
+    )
+    return () => {
+      active = false
+    }
+  })
+  $effect(() => {
+    if (ui.bootError) tick().then(() => document.getElementById('worker-retry')?.focus())
+  })
   let toggle = $derived(dark() ? 'Use light theme' : 'Use dark theme')
   let action = $derived(
     ui.jobs?.owned
@@ -191,12 +212,15 @@
   <div class="runtime">
     <button
       class="run-state"
+      disabled={!ui.ready}
       title={ui.online ? 'Connection details' : 'Set up local AI'}
       onclick={() => (ui.jobs ? go('work', true) : openDialog(ui.online ? 'runtime' : 'setup'))}
     >
       <span class={['dot', { ok: ui.online, busy: ui.connecting || !!ui.jobs }]}></span>
       {ui.jobs
-        ? 'In progress'
+        ? !ui.jobs.owned
+          ? 'Checking activity'
+          : 'In progress'
         : ui.connecting
           ? 'Connecting'
           : ui.online
@@ -279,17 +303,30 @@
     {#if ui.prefWarning}<div class="callout warn">
         Some preferences could not be restored or saved. Your benchmark history is stored separately.
       </div>{/if}
+    {#if ui.draftWarning && hasDraft}
+      <p class="callout warn" role="alert">
+        Meridian couldn’t enable a close warning. Keep this window open until you’ve finished with your
+        draft.
+      </p>
+    {/if}
     {#if ui.bootError}
       <section class="card group" role="alert">
-        <h2>Meridian couldn’t open the local worker</h2>
+        <h2>
+          {ui.workerLost
+            ? 'The local worker stopped responding'
+            : 'Meridian couldn’t open the local worker'}
+        </h2>
         <p>{ui.bootError}</p>
+        {#if ui.workerLost}
+          <p>
+            Reopen local history to check what was saved. Your test settings and custom prompts are still in
+            this window. No operation will be repeated automatically.
+          </p>
+        {/if}
         <div class="wrap">
-          <button class="primary" onclick={initialize}>Try again</button><button
-            class="secondary"
-            onclick={() => readDoc('help')}
-          >
-            Get help
-          </button>
+          <button id="worker-retry" class="primary" onclick={initialize}>
+            {ui.workerLost ? 'Reopen local history' : 'Try again'}
+          </button><button class="secondary" onclick={() => readDoc('help')}> Get help </button>
         </div>
       </section>
     {:else if !ui.ready}
@@ -303,9 +340,9 @@
         </div>{/if}
       {#if ui.jobs && ui.route !== 'work'}
         <button class="active-task" onclick={() => go('work', true)}>
-          <LoaderCircle class="spin" size={19} /><span>{ui.jobs.model} · {ui.jobs.label}</span><span
-            class="link"
-          >
+          <LoaderCircle class="spin" size={19} /><span>
+            {ui.jobs.model} · {ui.jobs.owned ? ui.jobs.label : 'Checking saved activity'}
+          </span><span class="link">
             View progress <ChevronRight size={17} />
           </span>
         </button>

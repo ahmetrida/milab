@@ -160,6 +160,11 @@ def describe(execution: dict, answers: dict, evaluation: dict | None, *, valid: 
         notes.append(f"Visibility is unknown for {answers['unknown']} older or incomplete observations.")
     if answers["unresolved"]:
         notes.append(f"{answers['unresolved']} had visible text without a confirmed normal stop.")
+    if valid and evaluation and evaluation["scored"] > evaluation["correct"]:
+        notes.append("Exact Check requires the requested answer alone. Extra words or punctuation can "
+                     "make an otherwise correct response miss the key.")
+    if valid and evaluation and n and not evaluation["scored"]:
+        notes.append("Accuracy is unavailable because there were no answers to grade.")
     if answers["truncated"]:
         if answers["partial"] or answers["no_answer"]:
             notes.append("These counts can overlap.")

@@ -57,7 +57,7 @@ class Session:
         raise TimeoutError("Run did not finish within the smoke test budget.")
 
 
-def check(profile: str, tag: str | None, bank: bool):
+def check(profile: str, tag: str | None, bank: bool, limits: bool = False):
     app = Session(profile)
     try:
         hello = app.call("hello")
@@ -87,6 +87,25 @@ def check(profile: str, tag: str | None, bank: bool):
             content = app.call("export", id=key, format=kind)["content"]
             assert len(content) > 100 and "processor" not in content
         print("Exact Check wrote 12 real trials and three redacted reports.", flush=True)
+        if limits:
+            short = start(output_tokens=1)
+            assert app.wait_for(short)["status"] == "complete"
+            limited = app.call("detail", id=short)
+            for item in (result, limited):
+                rows = [s for s in item["samples"] if s["repeat"] > 0]
+                assert len(rows) == 9 and len(item["samples"]) == 12
+                assert all("response" not in s and "thinking" not in s for s in item["samples"])
+                counts, scores = item["answers"], item["evaluation_summary"]
+                assert counts["truncated"] == sum(s["done_reason"] == "length" for s in rows)
+                assert counts["thinking_only"] == sum(s["has_thinking"] and not s["has_answer"] for s in rows)
+                assert all(not s["grade_eligible"] for s in rows if s["done_reason"] != "stop" or not s["has_answer"])
+                assert scores["scored"] == sum(s["grade_eligible"] for s in rows)
+                assert (scores["accuracy"] is None) == (scores["scored"] == 0)
+                print(f'Limit {item["output_token_limit"]}, measured 9, truncated {counts["truncated"]}, '
+                      f'thinking only {counts["thinking_only"]}, eligible {scores["scored"]}, '
+                      f'correct {scores["correct"]}.', flush=True)
+            changed = app.call("compare", ids=[key, short])["pairs"][0]
+            assert changed["delta_blockers"]
         interrupted = start(preset="complete-v1", repeats=1)
         stopped = app.wait_for(interrupted, cancel=True)
         assert stopped["status"] == "cancelled" and 0 < stopped["saved"] < 240, stopped
@@ -107,7 +126,10 @@ def check(profile: str, tag: str | None, bank: bool):
     reopened = Session(profile)
     try:
         page = reopened.call("history", query="exact check", offset=0)
-        assert page["items"][0]["run_id"] == key
+        assert {item["run_id"] for item in page["items"]} == ({key, short} if limits else {key})
+        assert reopened.call("detail", id=key) == result
+        if limits:
+            assert reopened.call("detail", id=short) == limited
         restored = reopened.call("open_comparison", id=saved["id"])
         assert [r["run_id"] for r in restored["comparison"]["runs"]] == [key, interrupted]
         assert restored["comparison"]["pairs"][0]["delta_blockers"]
@@ -121,6 +143,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", help="Run real benchmarks on this installed local model.")
     parser.add_argument("--bank", action="store_true", help="Also execute all 120 prompts with a short output cap.")
+    parser.add_argument("--limits", action="store_true", help="Repeat Exact Check with a one-token output limit.")
     args = parser.parse_args()
+    if (args.limits or args.bank) and not args.model:
+        parser.error("Choose an installed local model with --model.")
     with TemporaryDirectory(prefix="meridian-profile-") as folder:
-        check(folder, args.model, args.bank)
+        check(folder, args.model, args.bank, args.limits)

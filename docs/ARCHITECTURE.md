@@ -29,6 +29,8 @@ Single-run JSON reports use schema version 1. [Desktop comparison exports](DESKT
 
 SQLite stores run metadata and each completed or failed trial in short transactions. A heartbeat renews the active lease while requests run. On history activity, a lease older than 45 seconds is marked Interrupted. Existing trials remain visible. The one-job guard applies to users of the same database. Separate databases and apps can still contend for Ollama. The timeout bounds client waiting, not daemon compute.
 
+Expired owners cannot renew, append trials or publish a late result. The final metadata and status commit in the same transaction. A failed trial write leaves only the previously committed evidence. The desktop distinguishes silence from expiry and can prepare a new reviewed run from a verified built-in test. See [Recover saved trials](DESKTOP.md#recover-saved-trials).
+
 History omits raw prompts and generated text. Output opt-in applies to the immediate JSON export.
 
 ## Comparison and Discovery

@@ -9,8 +9,11 @@ from uuid import uuid4
 
 from .catalogue import Model, verify_manifest
 from .hardware import MIB, model_disk_free
-from .history import History, STALE_SECONDS
+from .history import History, QUIET_SECONDS, expire_downloads
 from .ollama import RunCancelled, installed_models, pull_model, request
+
+STOPPED = ("Meridian stopped waiting for this download. Ollama may continue briefly or retain downloaded layers. "
+           "Refresh installed models before retrying.")
 
 
 class Downloads:
@@ -20,7 +23,7 @@ class Downloads:
         self._thread: Thread | None = None
         self._lock = Lock()
         self._active: tuple[str, Event] | None = None
-        with self.history.initialise_downloads(), self._db() as db:
+        with self.history.initialise_downloads(), self._db(initialise=True) as db:
             db.execute("""CREATE TABLE IF NOT EXISTS downloads (
                 id TEXT PRIMARY KEY, model TEXT NOT NULL, state TEXT NOT NULL, stage TEXT NOT NULL,
                 completed INTEGER NOT NULL, total INTEGER NOT NULL, heartbeat REAL NOT NULL,
@@ -29,38 +32,32 @@ class Downloads:
             db.execute("CREATE UNIQUE INDEX IF NOT EXISTS active_download ON downloads(state) WHERE state = 'running'")
 
     @contextmanager
-    def _db(self):
+    def _db(self, *, initialise=False):
         with closing(sqlite3.connect(self.path, timeout=5)) as db, db:
+            db.execute("PRAGMA trusted_schema = OFF")
             db.execute("BEGIN IMMEDIATE")
             db.row_factory = sqlite3.Row
+            if not initialise:
+                expire_downloads(db)
             yield db
-
-    @staticmethod
-    def _recover(db):
-        db.execute(
-            """UPDATE downloads SET state = 'interrupted', stage = 'Status Unavailable', error = ?
-               WHERE state = 'running' AND heartbeat < ?""",
-            ("The workspace stopped tracking this download. Ollama may retain downloaded layers. Recheck installed models before retrying.",
-             time.time() - STALE_SECONDS),
-        )
 
     def current(self) -> str | None:
         with self._db() as db:
-            self._recover(db)
             row = db.execute("SELECT id FROM downloads WHERE state = 'running'").fetchone()
         return row["id"] if row else None
 
     def recent(self) -> dict | None:
         with self._db() as db:
-            self._recover(db)
             row = db.execute("SELECT * FROM downloads ORDER BY rowid DESC LIMIT 1").fetchone()
         return dict(row) if row else None
 
     def state(self, key: str) -> dict | None:
         with self._db() as db:
-            self._recover(db)
             row = db.execute("SELECT * FROM downloads WHERE id = ?", (key,)).fetchone()
-        return dict(row) if row else None
+        if not row:
+            return None
+        quiet = row["state"] == "running" and time.time() - row["heartbeat"] >= QUIET_SECONDS
+        return {**row, "awaiting_update": quiet}
 
     def start(self, model: Model) -> str:
         available = model_disk_free()
@@ -71,7 +68,6 @@ class Downloads:
                 raise ValueError("A download is already active.")
             key = uuid4().hex
             with self.history.reservation(), self._db() as db:
-                self._recover(db)
                 if db.execute("SELECT 1 FROM downloads WHERE state = 'running'").fetchone():
                     raise ValueError("A download is already active.")
                 db.execute(
@@ -93,8 +89,8 @@ class Downloads:
     def cancel(self, key: str) -> None:
         with self._db() as db:
             changed = db.execute("UPDATE downloads SET cancel_requested=1 WHERE id=? AND state='running'", (key,))
-            if changed.rowcount != 1:
-                raise ValueError("There is no active download with that ID.")
+        if changed.rowcount != 1:
+            raise ValueError("There is no active download with that ID.")
         with self._lock:
             if self._active and self._active[0] == key:
                 self._active[1].set()
@@ -102,6 +98,12 @@ class Downloads:
     def _finish(self, key: str, state: str, error: str | None) -> None:
         stages = {"complete": "Installed", "stopped": "Stopped Waiting", "failed": "Download Failed"}
         with self._db() as db:
+            row = db.execute("SELECT cancel_requested FROM downloads WHERE id=? AND state='running'",
+                             (key,)).fetchone()
+            if not row:
+                return
+            if row["cancel_requested"]:
+                state, error = "stopped", STOPPED
             db.execute(
                 "UPDATE downloads SET state=?,stage=?,error=? WHERE id=? AND state='running'",
                 (state, stages[state], error, key),
@@ -120,6 +122,7 @@ class Downloads:
                         row = db.execute("SELECT cancel_requested FROM downloads WHERE id=?", (key,)).fetchone()
                     if not row or not updated.rowcount or row["cancel_requested"]:
                         cancel.set()
+                        return
                 except sqlite3.Error:
                     cancel.set()
                     return
@@ -133,24 +136,35 @@ class Downloads:
                 return
             last = now
             with self._db() as db:
-                db.execute(
+                changed = db.execute(
                     "UPDATE downloads SET stage=?,completed=? WHERE id=? AND state='running'",
                     (stage, completed, key),
                 )
+            if not changed.rowcount:
+                raise RunCancelled()
+
+        def check_active():
+            # The manifest check can outlast the owning session or a cancellation.
+            state = self.state(key)
+            if cancel.is_set() or not state or state["state"] != "running" or state["cancel_requested"]:
+                raise RunCancelled()
 
         heartbeat = Thread(target=lease, daemon=True)
         heartbeat.start()
         state, error = "failed", "Download failed. Check Ollama and try again."
         try:
             verify_manifest(model)
+            check_active()
             pull_model(model.tag, cancel=cancel, progress=progress, maximum_bytes=model.download_bytes)
-            installed = installed_models(request("/api/tags", timeout=5)).get(model.tag, {})
+            check_active()
+            installed = installed_models(request("/api/tags", timeout=5, cancel=cancel)).get(model.tag, {})
+            check_active()
             digest = installed.get("digest", "")
             if not isinstance(digest, str) or digest.removeprefix("sha256:") != model.manifest:
                 raise RuntimeError("Ollama did not confirm the reviewed model digest. Refresh Finder and verify the installed variant.")
             state, error = "complete", None
         except RunCancelled:
-            state, error = "stopped", "The workspace closed its download connection. Ollama may continue briefly or retain downloaded layers."
+            state, error = "stopped", STOPPED
         except (ValueError, RuntimeError) as exc:
             error = str(exc)
         finally:

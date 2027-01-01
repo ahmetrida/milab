@@ -106,6 +106,10 @@ interface JobView {
 export const ui = $state({
   ready: false,
   bootError: '',
+  workerLost: false,
+  draftWarning: false,
+  dismissedRun: '',
+  dismissedTransfer: '',
   prefWarning,
   drawer: false,
   theme: osTheme.matches,
@@ -163,9 +167,11 @@ export const ui = $state({
   lastModel: '',
   lastKind: 'run' as 'download' | 'run',
   pollError: '',
+  checkingActivity: false,
   lab: {
     model: '',
     digest: '',
+    requireSelection: false,
     mode: 'quick' as Mode,
     task: 0,
     level: 0,

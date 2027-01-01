@@ -70,6 +70,7 @@
   let prompts = $state<HTMLDetailsElement>()
   let settings = $state<HTMLDetailsElement>()
   function select(tag: string) {
+    lab.requireSelection = !tag
     lab.model = tag
     lab.digest = byTag(tag)?.digest || ''
     lab.info = ''
