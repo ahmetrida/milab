@@ -22,6 +22,8 @@ DOCUMENTATION = (
     "docs/readme/sqlite.svg",
     "docs/readme/svelte.svg",
     "docs/readme/tauri.svg",
+    "docs/readme/title-narrow.svg",
+    "docs/readme/title.svg",
     "docs/ARCHITECTURE.md",
     "docs/CONTRIBUTING.md",
     "docs/DESKTOP.md",

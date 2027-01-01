@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="501" height="35" viewBox="0 0 501 35" role="img" aria-label="MILab: Meridian Inference Lab">
+  <title>MILab: Meridian Inference Lab</title>
+  <style>
+    text { font: 700 28px "Segoe UI", "DejaVu Sans", Arial, sans-serif; fill: #1f2328; text-anchor: middle; }
+    @media (prefers-color-scheme: dark) { text { fill: #f0f6fc; } }
+  </style>
+  <text x="50%" y="29">MILab: Meridian Inference Lab</text>
+</svg>
