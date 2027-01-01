@@ -12,6 +12,16 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parents[2]
 ASSET_SUFFIXES = {".py", ".html", ".css", ".js", ".woff2", ".txt"}
 DOCUMENTATION = (
+    "apps/desktop/assets/meridian.svg",
+    "docs/readme/flask.svg",
+    "docs/readme/license.svg",
+    "docs/readme/milab.gif",
+    "docs/readme/ollama.svg",
+    "docs/readme/python.svg",
+    "docs/readme/rust.svg",
+    "docs/readme/sqlite.svg",
+    "docs/readme/svelte.svg",
+    "docs/readme/tauri.svg",
     "docs/ARCHITECTURE.md",
     "docs/CONTRIBUTING.md",
     "docs/DESKTOP.md",

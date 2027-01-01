@@ -1,190 +1,150 @@
-<div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/branding/meridian-readme-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/branding/meridian-readme-light.svg">
-    <img alt="Meridian Inference Lab" src="docs/assets/branding/meridian-readme-light.svg" width="720">
-  </picture>
+<p align="center"><img src="apps/desktop/assets/meridian.svg" width="88" height="88" alt="Meridian Inference Lab (MILab) Logo"></p>
 
-  <h1>Navigate intelligence.</h1>
-  <p>Discover, evaluate and compare AI with confidence.</p>
-  <p><strong>Free &amp; open source · Local inference · Account-free · MIT</strong></p>
-  <p>
-    <a href="#get-started">Get started</a> ·
-    <a href="#local-ai">Local AI</a> ·
-    <a href="#benchmark-methodology">Methodology</a> ·
-    <a href="#roadmap">Roadmap</a> ·
-    <a href="docs/INDEX.md">Documentation</a>
-  </p>
-</div>
+<h1 align="center">Meridian Inference Lab (MILab) — Local AI Benchmarking</h1>
+
+<h3 align="center">Navigate Intelligence.</h3>
+
+<p align="center"><img src="docs/readme/python.svg" alt="Python 3.11+" height="31">&ensp; <img src="docs/readme/ollama.svg" alt="Ollama Local" height="31">&ensp; <img src="docs/readme/sqlite.svg" alt="SQLite History" height="31">&ensp; <img src="docs/readme/flask.svg" alt="Flask Web" height="31"></p>
+
+<p align="center"><img src="docs/readme/svelte.svg" alt="Svelte 5" height="31">&ensp; <img src="docs/readme/tauri.svg" alt="Tauri 2" height="31">&ensp; <img src="docs/readme/rust.svg" alt="Rust Desktop" height="31">&ensp; <img src="docs/readme/license.svg" alt="License MIT" height="31"></p>
+
+<p align="center">Find a model that fits your computer, run repeatable tests and compare speed with answer quality.</p>
+
+<p align="center"><sub><strong>In Development</strong> &ensp; Local AI is available for testing. Windows development builds are unsigned. Keep security protections enabled.</sub></p>
+
+<p align="center"><a href="#demo">Watch&nbsp;Demo</a> &nbsp;·&nbsp; <a href="#start">Quick&nbsp;Start</a> &nbsp;·&nbsp; <a href="docs/INDEX.md">Documentation</a> &nbsp;·&nbsp; <a href="docs/release/READINESS.md">Release&nbsp;Readiness</a></p>
 
 ---
 
-**Meridian Inference Lab (MILab)** is an open-source AI discovery and evaluation platform designed to help people choose the right AI for their tasks, hardware and needs. It brings accessible guidance and reproducible experimentation together, so both first-time users and experienced practitioners can make informed decisions.
+<h2 align="center"><a name="demo"></a>Product Demo</h2>
 
-Local AI is the first milestone: discover models, run them on your own computer, measure their performance and understand the results.
+<p align="center"><img src="docs/readme/milab.gif" width="960" alt="A local SmolLM2 model completes nine measured requests. Exact Check scores the answers and Meridian previews an HTML report."></p>
 
-> [!NOTE]
-> Meridian is under active development toward v1.0. The [native desktop workspace](docs/DESKTOP.md), local engine and browser workspace are available for development and testing. Desktop installers and release validation are in progress. See [release readiness](docs/release/READINESS.md) for verified capabilities and outstanding checks.
+<p align="center"><sub>28 Seconds &ensp;·&ensp; Exact Check V1 &ensp;·&ensp; Local Linux Run &ensp;·&ensp; Playback Condensed</sub></p>
 
-## Local AI
+---
 
-| Capability | Description |
-| --- | --- |
-| Model discovery | Browse reviewed Ollama models, discover installed models and estimate hardware suitability. |
-| Model downloads | Confirm reviewed downloads, monitor observed progress and request cancellation. |
-| Benchmarking | Run Quick Check and Exact Check, bring your own prompts or explore the desktop task workloads. |
-| Results | Inspect saved trials, timing, throughput, experiment conditions and available runtime observations. |
-| Comparison | Use two to five runs on desktop or two in the CLI and browser. Different runs of the same model are welcome. |
-| Exports | Save standalone HTML, JSON and CSV reports for offline review and further analysis. |
+<h2 align="center">Key Architectural Features</h2>
 
-Hardware-fit estimates are advisory, not quality rankings or guarantees of performance. The reviewed download catalogue is intentionally limited; other installed local models can be evaluated when supported by the runtime and safety checks.
+<details align="center">
+<summary align="center"><strong>1. Model Discovery</strong></summary>
 
-## Get started
-
-### Native desktop workspace
-
-Build the [Tauri desktop application](docs/DESKTOP.md) from source on Windows, macOS or Linux. It opens the local workspace without a browser server. Explore the library, learning material and existing results offline. A separate local Ollama installation with a text model is required for inference. The new task prompts are experimental and ungraded.
-
-### Windows x64 compatibility launcher
-
-Use the [Windows setup guide](docs/GRAPHICAL-SETUP.md) to obtain the current development bundle from a passing [GitHub Actions workflow](https://github.com/ahmetrida/milab/actions). Extract the entire ZIP and follow the graphical setup instructions.
-
-The bundle requires Python 3.11 or later with Tcl/Tk, Ollama and a local model. First-time dependency installation and model downloads require internet access. The development launcher is unsigned; keep security protections enabled and follow the documented recovery guidance if Windows blocks it.
-
-### Browser workspace
-
-Install Python 3.11 or later and [Ollama](https://ollama.com/download), then download a local model suited to your hardware. From a checkout of this repository:
-
-```sh
-python -m pip install ".[web]"
-localinferencelab serve
-```
-
-Open [127.0.0.1:8765](http://127.0.0.1:8765/) in your browser. Stop the service with `Ctrl+C` in the server terminal. Keep the workspace on loopback; do not expose it through a public proxy or port forward.
-
-[Browser workspace guide](docs/WORKSPACE.md) · [Platform support](docs/SUPPORT.md) · [Releases](https://github.com/ahmetrida/milab/releases)
-
-### Command-line interface
-
-For direct, repeatable experiments:
-
-```sh
-python -m pip install .
-localinferencelab models
-localinferencelab presets
-```
-
-Replace `MODEL` with an installed local model tag:
-
-```sh
-localinferencelab run --model MODEL --preset quick-check-v1
-localinferencelab run --model MODEL --preset exact-check-v1
-localinferencelab history list
-localinferencelab history show RUN_ID
-localinferencelab history compare FIRST_ID SECOND_ID
-localinferencelab history export RUN_ID --output result.html
-```
-
-<details>
-<summary>Custom workloads and advanced options</summary>
-
-Create a JSON array in `prompts.json`:
-
-```json
-[
-  "Explain a hash function in one sentence.",
-  "Write a short Python function that adds two integers."
-]
-```
-
-```sh
-localinferencelab run --model MODEL --prompts prompts.json --repeats 3 --output result.json
-```
-
-Use a `.csv` or `.html` filename for other export formats. Override supported settings with `--repeats`, `--output-tokens`, `--temperature`, `--seed` and `--context-length`.
-
-- Request timeout defaults to 300 seconds; experiment timeout defaults to 1,800 seconds.
-- Use `--history-db PATH` before a command to select another database and `--overwrite` to replace an existing report.
-- Request cancellation with `Ctrl+C` or `localinferencelab history cancel RUN_ID`. Committed trials remain in history; Ollama may continue briefly.
-- Delete a saved run with `localinferencelab history delete RUN_ID --yes`.
-- Use `--include-output` only for an explicitly private JSON export containing generated text.
-
-The CLI and browser workspace share local SQLite history by default.
+<p align="center">Browse the reviewed catalogue or choose an installed Ollama model. Hardware estimates help you choose what to try.</p>
 
 </details>
 
-## Benchmark methodology
+<details align="center">
+<summary align="center"><strong>2. Repeatable Benchmarks</strong></summary>
 
-Meridian prioritises reproducible evidence over universal model rankings.
+<p align="center">Quick Check measures speed. Exact Check also scores short answers against fixed keys. The default plan uses three prompts, three warm-ups and nine measured requests. Use your own prompts for custom tests.</p>
 
-| Workload | Purpose |
-| --- | --- |
-| Quick Check V1 | Measure performance on three fixed prompts. |
-| Exact Check V1 | Measure performance and evaluate a narrow set of fixed expected answers. |
-| Custom | Evaluate user-supplied prompts under explicitly selected conditions. |
+</details>
 
-The default V1 plan uses one warm-up and three measured repetitions per prompt, giving 12 trials, of which nine are measured. Warm-ups are excluded from measured summaries; optional unloaded-model trials are reported separately.
+<details align="center">
+<summary align="center"><strong>3. Results &amp; Comparison</strong></summary>
 
-- Elapsed time and first streamed output use a monotonic client clock. A streamed frame is not a verified token boundary, and first output can be thinking rather than a visible answer.
-- Throughput depends on runtime-reported token counts and phase durations. Allocation snapshots do not establish continuous GPU placement, utilisation or power consumption.
-- Compare matching workloads and compatible conditions. A faster incomplete response does not establish a quality advantage.
-- Exact Check scores visible answers that stop normally. Accuracy uses eligible answers as its denominator. Coverage uses the original measured plan. With no eligible answers the result is inconclusive. Cut-offs can overlap with thinking-only or absent answers.
+<p align="center">A completed request can still have a wrong or unfinished answer. Exact Check grades visible answers that stop normally. If none qualify, accuracy is unavailable.</p>
 
-[Architecture](docs/ARCHITECTURE.md) · [Model catalogue policy](docs/MODEL-CATALOGUE.md) · [Validation and limitations](docs/release/READINESS.md)
+<p align="center">Compare two to five saved runs on desktop or two in the browser and CLI. Meridian withholds paired differences when conditions conflict. Preview desktop reports before saving HTML, JSON or CSV.</p>
 
-## Privacy and offline use
+</details>
 
-Local AI is free and does not require a Meridian account, subscription or advertising. Benchmark history remains on the device. Raw prompt and answer text are excluded from default saved history, and shared exports omit selected private details. Review reports before sharing.
+<details align="center">
+<summary align="center"><strong>4. Local History &amp; Privacy</strong></summary>
 
-After setup and model downloads, installed models, history, comparison and reports can be used offline. Configure [Ollama's local-only settings](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features) and restart it before relying on offline inference. Ollama is separate software with its own settings and records.
+<p align="center">No Meridian account is required. Default history excludes raw prompts and responses. Review exports before sharing. For offline inference, download your model first, enable <a href="https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features">Ollama Local-Only Mode</a> and restart Ollama.</p>
 
-See [Security and Privacy](docs/SECURITY.md) for trust boundaries, resource limits, retention and export behaviour.
+</details>
 
-## Roadmap
+<details align="center">
+<summary align="center"><strong>5. Roadmap</strong></summary>
 
-Meridian's vision is a unified AI decision platform built around accuracy, transparency, accessibility, precision and sustainability.
+<p align="center">Local AI is the first milestone. Cloud AI, AI Advisor and Energy Insights are planned.</p>
 
-| Module | Purpose | Status |
-| --- | --- | --- |
-| **Local AI** | Discover, download, evaluate and compare local models. | v1.0 in development |
-| **Cloud AI** | Explore hosted models, capabilities, performance and costs. | Coming soon |
-| **AI Advisor** | Task-specific guidance on AI tools, models and settings. | Coming soon |
-| **Energy Insights** | Understand energy consumption, electricity costs and environmental impact. | Coming soon |
-
-The immediate focus is Local AI: trustworthy benchmark interpretation, a shared task-first and direct user experience, reliable Windows delivery, accessibility and full regression testing. The planned native desktop experience includes direct startup, integrated setup and safe lifecycle controls. These changes are not yet shipped.
-
-## Technology
-
-Python · Ollama · SQLite · Flask · Waitress · HTML · CSS · JavaScript
-
-The Windows development launcher uses Go and a Python/Tk bootstrap. The CLI and graphical workspace share the same experiment engine.
-
-## Documentation and contributing
-
-| Guide | Purpose |
-| --- | --- |
-| [Documentation](docs/INDEX.md) | Setup, architecture and validation guides. |
-| [Platform support](docs/SUPPORT.md) | Tested platforms and remaining release checks. |
-| [Windows checklist](docs/release/WINDOWS-CHECKLIST.md) | Physical Windows validation requirements. |
-| [Contributing](docs/CONTRIBUTING.md) | Development, testing and reporting issues. |
-| [Security and privacy](docs/SECURITY.md) | Trust boundaries and responsible reporting. |
-
-Run the fixture-based test suite from the repository root:
-
-```sh
-python -m pip install -e ".[web]"
-python -m unittest discover -s tests
-```
-
-For benchmark contributions, record workload, settings, runtime version, repeat counts, units and limitations. Distinguish fixture results from real inference. Keep private prompts, answers, device identifiers, paths and logs out of public issues.
-
-## Licence
-
-Released under the [MIT Licence](LICENSE). Third-party software, fonts and model weights may have separate licences and conditions.
+</details>
 
 ---
 
-<div align="center">
-  <strong>Meridian Inference Lab</strong><br>
-  Navigate intelligence.
-</div>
+<h2 align="center">Technology Stack</h2>
+
+<table align="center">
+  <tr><th align="center">Layer</th><th align="center">Technology</th></tr>
+  <tr><td align="center">Benchmark Engine</td><td align="center">Python, Ollama, SQLite</td></tr>
+  <tr><td align="center">Desktop</td><td align="center">Tauri, Rust, Svelte, TypeScript</td></tr>
+  <tr><td align="center">Browser Workspace</td><td align="center">Flask, Waitress, JavaScript</td></tr>
+  <tr><td align="center">Windows Compatibility Launcher</td><td align="center">Go, Python, Tk</td></tr>
+</table>
+
+---
+
+<h2 align="center">Project Structure</h2>
+
+<table align="center">
+  <tr><th align="center">Path</th><th align="center">Purpose</th></tr>
+  <tr><td align="center"><code>apps/desktop/</code></td><td align="center">Native desktop workspace and worker packaging</td></tr>
+  <tr><td align="center"><code>src/localinferencelab/</code></td><td align="center">Shared engine, CLI and browser workspace</td></tr>
+  <tr><td align="center"><code>launcher/windows/</code></td><td align="center">Windows launcher for the browser workspace</td></tr>
+  <tr><td align="center"><code>tests/</code></td><td align="center">Engine and integration tests</td></tr>
+  <tr><td align="center"><code>docs/</code></td><td align="center">Setup, methods and validation guides</td></tr>
+</table>
+
+---
+
+<h2 align="center"><a name="start"></a>Quickstart &amp; Installation</h2>
+
+<h3 align="center">Option A · Browser Workspace</h3>
+
+<p align="center">Install Python 3.11 or later and <a href="https://ollama.com/download">Ollama</a>. Start Ollama with a local text model installed. From the repository root, use a fresh virtual environment.</p>
+
+<pre align="center"><code>python -m pip install ".[web]"
+localinferencelab serve</code></pre>
+
+<p align="center">Open <a href="http://127.0.0.1:8765/">Local Workspace</a>. Keep it on this computer. Press <code>Ctrl+C</code> in the terminal to stop it.</p>
+
+<details align="center">
+<summary align="center"><strong>Option B · Native Desktop</strong></summary>
+
+<p align="center">Follow the <a href="docs/DESKTOP.md">Desktop Build Guide</a> for Windows, macOS or Linux. The desktop build uses Python 3.12, Node.js 24 and Rust. The Windows <a href="docs/WINDOWS-TEST.md">Desktop Test Guide</a> covers the separate test profile.</p>
+
+</details>
+
+<details align="center">
+<summary align="center"><strong>Option C · Windows Compatibility Launcher</strong></summary>
+
+<p align="center">The <a href="docs/GRAPHICAL-SETUP.md">Windows Setup Guide</a> opens the browser version. Extract the whole ZIP. Use Python 3.11 or later with Tcl/Tk. Stop if Windows blocks the unsigned build.</p>
+
+</details>
+
+<details align="center">
+<summary align="center"><strong>Option D · Command Line</strong></summary>
+
+<p align="center">After installing the package, replace <code>MODEL</code> with an installed model tag.</p>
+
+<pre align="center"><code>localinferencelab models
+localinferencelab run --model MODEL --preset exact-check-v1
+localinferencelab history list</code></pre>
+
+<p align="center">Run <code>localinferencelab history --help</code> for comparison and export commands.</p>
+
+</details>
+
+---
+
+<h2 align="center">Workspace Navigation &amp; Guides</h2>
+
+<p align="center"><a href="docs/WORKSPACE.md">Browser&nbsp;Workspace</a> &nbsp;·&nbsp; <a href="docs/ARCHITECTURE.md">Benchmark&nbsp;Methods</a> &nbsp;·&nbsp; <a href="docs/SECURITY.md">Security&nbsp;&amp;&nbsp;Privacy</a></p>
+
+<p align="center"><a href="docs/SUPPORT.md">Platform&nbsp;Support</a> &nbsp;·&nbsp; <a href="docs/release/WINDOWS-CHECKLIST.md">Windows&nbsp;Checklist</a> &nbsp;·&nbsp; <a href="docs/CONTRIBUTING.md">Contributing</a></p>
+
+---
+
+<h2 align="center">License</h2>
+
+<p align="center">Distributed under the <a href="LICENSE">MIT License</a>. Third-party tools, fonts and model weights have separate terms.</p>
+
+---
+
+<p align="center"><strong>Meridian Inference Lab (MILab) · Built By <a href="https://ahmetrida.com">Ahmet Rida</a></strong><br>
+<em>Local Inference • Repeatable Benchmarks • Offline Reports</em></p>
+
+<p align="center"><a href="https://ahmetrida.com">Website&nbsp;·&nbsp;ahmetrida.com</a> &nbsp;·&nbsp; <a href="mailto:contact@ahmetrida.com">Contact&nbsp;·&nbsp;contact@ahmetrida.com</a> &nbsp;·&nbsp; <a href="mailto:support@ahmetrida.com">Support&nbsp;·&nbsp;support@ahmetrida.com</a></p>
