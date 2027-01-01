@@ -52,7 +52,7 @@ Compare two to five saved runs on desktop or two in the browser and CLI. Meridia
 <details open>
 <summary><strong>4. Local History & Privacy</strong></summary>
 
-No Meridian account is required. Default history excludes raw prompts and responses. Review exports before sharing. For offline inference, download your model first, enable [Ollama Local-Only Mode](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features) and restart Ollama.
+No Meridian account is required. Default history excludes raw prompts and responses. Review exports before sharing. For offline inference, download your model first, enable [Ollama Local-Only Mode](https://docs.ollama.com/faq#how-do-i-disable-ollama-cloud-features) and restart Ollama.
 
 </details>
 

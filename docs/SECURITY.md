@@ -2,7 +2,7 @@
 
 ## Trust Boundaries
 
-The CLI uses fixed HTTP routes on IPv4 loopback. It ignores environment proxies, rejects redirects and rejects cloud tags and entries with remote metadata. It cannot attest to the daemon's cloud settings or outbound traffic. Configure the daemon for local-only mode before relying on offline inference. Keep it on loopback. [Ollama Cloud Settings](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
+The CLI uses fixed HTTP routes on IPv4 loopback. It ignores environment proxies, rejects redirects and rejects cloud tags and entries with remote metadata. It cannot attest to the daemon's cloud settings or outbound traffic. Configure the daemon for local-only mode before relying on offline inference. Keep it on loopback. [Ollama Cloud Settings](https://docs.ollama.com/faq#how-do-i-disable-ollama-cloud-features)
 
 Prompts and responses are untrusted. They never trigger commands, plugins, downloads, or filesystem operations. Prompt injection may change the generated answer. HTML escapes dynamic data and restricts content to inline styles and local markup. CSV quotes formula-like strings with a leading apostrophe. Responses and error bodies are excluded from error messages.
 

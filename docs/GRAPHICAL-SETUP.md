@@ -14,7 +14,7 @@ The bundle contains the native launcher and app source. It does not contain Pyth
 
 ## Offline Use
 
-Before going offline, install a model, disable [Ollama Cloud Features](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features), and restart Ollama. With the local service running, the launcher can run installed models, reopen history, compare results, and export reports. The workspace serves its fonts locally.
+Before going offline, install a model, disable [Ollama Cloud Features](https://docs.ollama.com/faq#how-do-i-disable-ollama-cloud-features), and restart Ollama. With the local service running, the launcher can run installed models, reopen history, compare results, and export reports. The workspace serves its fonts locally.
 
 ## Startup, Shutdown, Recovery
 
