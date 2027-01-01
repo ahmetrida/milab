@@ -4,6 +4,7 @@ from collections import Counter
 from statistics import median
 
 from .evidence import OBSERVATION_VERSION, is_measured
+from .workloads import matching_prompts
 
 COMPARISON_VERSION = "paired-observed-v2"
 MIN_PAIRS = 3
@@ -132,16 +133,15 @@ def compare_runs(left: dict, right: dict) -> dict:
     if left.get("run_id") is not None and left.get("run_id") == right.get("run_id"):
         raise ValueError("Select two different runs")
 
+    matching = matching_prompts(left, right)
     differences = [
         {"field": field, "left": left.get(field), "right": right.get(field)}
         for field in (*CONDITIONS, "model", "model_digest", "quantization", "preset", "repeats",
                       "prompt_sha256", "prompt_count", "status")
         if left.get(field) != right.get(field)
+        and not (field == "prompt_sha256" and matching)
     ]
-    shared_workload = bool(
-        left.get("prompt_sha256") and left.get("prompt_sha256") == right.get("prompt_sha256")
-        and _same_count(left, right, "prompt_count")
-    )
+    shared_workload = matching and _same_count(left, right, "prompt_count")
     blockers = []
     if not shared_workload:
         blockers.append("Prompt fingerprints or counts do not match")
