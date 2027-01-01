@@ -24,7 +24,7 @@
 Local AI is the first milestone: discover models, run them on your own computer, measure their performance and understand the results.
 
 > [!NOTE]
-> Meridian is under active development toward v1.0. The local benchmark engine and browser workspace are available for development and testing. The redesigned desktop experience and final release validation are in progress. See [release readiness](docs/release/READINESS.md) for verified capabilities and outstanding checks.
+> Meridian is under active development toward v1.0. The [native desktop workspace](docs/DESKTOP.md), local engine and browser workspace are available for development and testing. Desktop installers and release validation are in progress. See [release readiness](docs/release/READINESS.md) for verified capabilities and outstanding checks.
 
 ## Local AI
 
@@ -32,16 +32,20 @@ Local AI is the first milestone: discover models, run them on your own computer,
 | --- | --- |
 | Model discovery | Browse reviewed Ollama models, discover installed models and estimate hardware suitability. |
 | Model downloads | Confirm reviewed downloads, monitor observed progress and request cancellation. |
-| Benchmarking | Run fixed Quick Check and Exact Check workloads or import custom prompts with supported settings. |
+| Benchmarking | Run Quick Check and Exact Check, bring your own prompts or explore the desktop task workloads. |
 | Results | Inspect saved trials, timing, throughput, experiment conditions and available runtime observations. |
-| Comparison | Compare two saved runs, including repetitions of the same model, with metric-specific compatibility checks. |
+| Comparison | Use two to five runs on desktop or two in the CLI and browser. Different runs of the same model are welcome. |
 | Exports | Save standalone HTML, JSON and CSV reports for offline review and further analysis. |
 
 Hardware-fit estimates are advisory, not quality rankings or guarantees of performance. The reviewed download catalogue is intentionally limited; other installed local models can be evaluated when supported by the runtime and safety checks.
 
 ## Get started
 
-### Windows x64
+### Native desktop workspace
+
+Build the [Tauri desktop application](docs/DESKTOP.md) from source on Windows, macOS or Linux. It opens the local workspace without a browser server. Explore the library, learning material and existing results offline. A separate local Ollama installation with a text model is required for inference. The new task prompts are experimental and ungraded.
+
+### Windows x64 compatibility launcher
 
 Use the [Windows setup guide](docs/GRAPHICAL-SETUP.md) to obtain the current development bundle from a passing [GitHub Actions workflow](https://github.com/ahmetrida/milab/actions). Extract the entire ZIP and follow the graphical setup instructions.
 

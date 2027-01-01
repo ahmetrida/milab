@@ -39,3 +39,11 @@ def lookup(key: str | None) -> Preset | None:
     if key == FULL or (isinstance(key, str) and key.startswith("task-")):
         return builtins().get(key)
     return PRESETS.get(key)
+
+
+def request_counts(prompts: int, repeats: int, cold_start: bool) -> dict[str, int]:
+    """Every prompt gets one warm-up and, if requested, a separate unloaded trial."""
+    measured = prompts * repeats
+    unloaded = prompts if cold_start else 0
+    return {"total": prompts + measured + unloaded, "measured": measured,
+            "warmups": prompts, "unloaded": unloaded}

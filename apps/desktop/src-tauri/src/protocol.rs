@@ -1,0 +1,238 @@
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+pub const VERSION: u8 = 1;
+pub const MAX_REQUEST: usize = 2 * 1024 * 1024;
+pub const MAX_REPLY: usize = 16 * 1024 * 1024;
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Format {
+    Json,
+    Csv,
+    Html,
+}
+
+impl Format {
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Json => "json",
+            Self::Csv => "csv",
+            Self::Html => "html",
+        }
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Selection {
+    model: String,
+    digest: String,
+    preset: Option<String>,
+    custom: Vec<String>,
+    repeats: u8,
+    output_tokens: u16,
+    context_length: u16,
+    temperature: f64,
+    seed: i32,
+    think: Option<bool>,
+    observe_runtime: bool,
+    cold_start: bool,
+    request_timeout: u16,
+    run_timeout: u16,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(
+    tag = "op",
+    content = "args",
+    rename_all = "snake_case",
+    deny_unknown_fields
+)]
+pub enum Request {
+    Hello {},
+    Connect {
+        terms: bool,
+        usage: bool,
+    },
+    Refresh {},
+    Estimate {
+        prompts: u16,
+        repeats: u8,
+        cold_start: bool,
+    },
+    Disconnect {},
+    Review(Selection),
+    Start {
+        review_id: String,
+    },
+    Discard {
+        review_id: String,
+    },
+    Activity {},
+    Cancel {
+        id: String,
+    },
+    History {
+        query: String,
+        offset: u32,
+    },
+    Detail {
+        id: String,
+    },
+    Compare {
+        ids: Vec<String>,
+    },
+    Download {
+        tag: String,
+        manifest: String,
+        confirm: bool,
+    },
+    // Only the native file dialog command can request the contents of a report.
+    #[serde(skip_deserializing)]
+    Export {
+        id: String,
+        format: Format,
+    },
+}
+
+#[derive(Serialize)]
+struct Message<'a> {
+    v: u8,
+    id: u64,
+    #[serde(flatten)]
+    request: &'a Request,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reply {
+    pub id: u64,
+    pub v: u8,
+    pub result: Option<Value>,
+    pub error: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    Request,
+    Busy,
+    Worker,
+    Integrity,
+    File,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Failure {
+    pub kind: Kind,
+    pub message: String,
+}
+
+impl Failure {
+    pub fn new(kind: Kind, message: &str) -> Self {
+        Self {
+            kind,
+            message: message.to_owned(),
+        }
+    }
+
+    pub fn worker() -> Self {
+        Self::new(Kind::Worker, "Meridian lost contact with the local worker. Reconnect and check saved results before retrying.")
+    }
+}
+
+pub fn valid_id(id: &str) -> bool {
+    id.len() == 32
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+}
+
+impl Request {
+    pub fn encode(&self, id: u64) -> Result<Vec<u8>, Failure> {
+        let valid = match self {
+            Request::Review(plan) => {
+                plan.custom.len() <= 100
+                    && plan.custom.iter().all(|s| s.chars().count() <= 16_000)
+                    && plan.model.len() <= 254
+                    && plan.digest.len() <= 128
+                    && plan.preset.as_ref().is_none_or(|p| p.len() <= 96)
+            }
+            Request::Cancel { id }
+            | Request::Detail { id }
+            | Request::Export { id, .. }
+            | Request::Start { review_id: id }
+            | Request::Discard { review_id: id } => valid_id(id),
+            Request::Compare { ids } => {
+                (2..=5).contains(&ids.len()) && ids.iter().all(|s| valid_id(s))
+            }
+            Request::History { query, .. } => query.chars().count() <= 128,
+            Request::Download {
+                tag,
+                manifest,
+                confirm,
+            } => *confirm && tag.len() <= 254 && manifest.len() == 64,
+            _ => true,
+        };
+        if !valid {
+            return Err(Failure::new(
+                Kind::Request,
+                "Check your selection and try again.",
+            ));
+        }
+        let mut packet = serde_json::to_vec(&Message {
+            v: VERSION,
+            id,
+            request: self,
+        })
+        .map_err(|_| Failure::new(Kind::Request, "This request cannot be encoded."))?;
+        packet.push(b'\n');
+        if packet.len() > MAX_REQUEST {
+            return Err(Failure::new(
+                Kind::Request,
+                "This request exceeds the desktop size limit.",
+            ));
+        }
+        Ok(packet)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn renderer_cannot_supply_an_id_version_path_or_raw_export_command() {
+        for msg in [
+            json!({"op":"hello","args":{},"id":7}),
+            json!({"op":"hello","args":{},"v":2}),
+            json!({"op":"history","args":{"query":"","offset":0,"path":"/tmp"}}),
+            json!({"op":"export","args":{"id":"f".repeat(32),"format":"json"}}),
+            json!({"op":"shell","args":{}}),
+        ] {
+            assert!(serde_json::from_value::<Request>(msg).is_err());
+        }
+    }
+
+    #[test]
+    fn host_supplies_the_envelope_and_limits_selections() {
+        let encoded = Request::Hello {}.encode(18).unwrap();
+        assert_eq!(encoded.last(), Some(&b'\n'));
+        assert_eq!(
+            serde_json::from_slice::<Value>(&encoded).unwrap(),
+            json!({"v":1,"id":18,"op":"hello","args":{}})
+        );
+        assert!(Request::Detail {
+            id: "../private".into()
+        }
+        .encode(1)
+        .is_err());
+        assert!(Request::Compare {
+            ids: vec!["a".repeat(32); 6]
+        }
+        .encode(1)
+        .is_err());
+    }
+}

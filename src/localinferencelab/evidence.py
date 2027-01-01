@@ -134,15 +134,35 @@ def describe(execution: dict, answers: dict, evaluation: dict | None, *, valid: 
         score = f"Inconclusive. No answers were eligible for scoring out of {total} planned."
     else:
         correct, scored = evaluation["correct"], evaluation["scored"]
-        score = (f"{correct} of {scored} eligible answers were correct ({evaluation['accuracy']:.1%}). "
-                 f"Coverage was {scored} of {total} planned. {correct} correct across the full plan.")
-    limits = (f"Output limit reached on {answers['truncated']} completed requests. "
-              f"{answers['partial']} had partial text. "
-              f"{answers['no_answer']} had no visible answer, including {answers['thinking_only']} with thinking only.")
-    if answers["unknown"]:
-        limits += f" Visibility is unknown for {answers['unknown']} older or incomplete observations."
-    if answers["unresolved"]:
-        limits += f" {answers['unresolved']} had visible text without a confirmed normal stop."
+        verb = "was" if scored == 1 else "were"
+        noun = "answer" if scored == 1 else "answers"
+        score = f"{correct} of {scored} eligible {noun} {verb} correct ({evaluation['accuracy']:.1%})."
+        if scored < total:
+            score += f" Coverage was {scored} of {total} planned. {correct} correct across the full plan."
+        else:
+            score += " All planned answers were eligible."
+    notes = []
+    if not n:
+        notes.append("No measured requests finished, so there is no answer evidence to interpret.")
+    elif answers["complete"] == n:
+        notes.append("Every completed request produced a visible answer and stopped normally.")
     if answers["truncated"]:
-        limits += " These counts can overlap. A larger limit on a separate run may help and can take longer."
+        noun = "request" if answers["truncated"] == 1 else "requests"
+        notes.append(f"Output limit reached on {answers['truncated']} completed {noun}.")
+    if answers["partial"]:
+        notes.append(f"{answers['partial']} had partial text.")
+    if answers["no_answer"]:
+        note = f"{answers['no_answer']} had no visible answer"
+        if answers["thinking_only"]:
+            note += f", including {answers['thinking_only']} with thinking only"
+        notes.append(note + ".")
+    if answers["unknown"]:
+        notes.append(f"Visibility is unknown for {answers['unknown']} older or incomplete observations.")
+    if answers["unresolved"]:
+        notes.append(f"{answers['unresolved']} had visible text without a confirmed normal stop.")
+    if answers["truncated"]:
+        if answers["partial"] or answers["no_answer"]:
+            notes.append("These counts can overlap.")
+        notes.append("A larger limit on a separate run may help and can take longer.")
+    limits = " ".join(notes)
     return {"completion": completion, "score": score, "limits": limits}
