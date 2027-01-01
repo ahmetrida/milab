@@ -6,7 +6,8 @@ from time import monotonic
 from uuid import uuid4
 
 from .catalogue import MODELS
-from .comparison import compare_runs
+from .comparison import COMPARISON_VERSION, compare_runs
+from .comparison_reports import comparison_report
 from .downloads import Downloads
 from .history import History
 from .jobs import Jobs
@@ -26,10 +27,11 @@ def fields(args: dict, *names: str) -> None:
 
 def local_view(report: dict) -> dict:
     """Start from the export allowlist. Only the local window gets these extra fields."""
-    public = shareable_report(report)
+    public = shareable_report({**report, "includes_output_text": False})
     for key in ("export_privacy", "redaction_version"):
         public.pop(key, None)
-    for key in ("model", "model_digest", "created_at", "error", "hardware", "title", "revision"):
+    for key in ("model", "model_digest", "quantization", "engine_version", "preset", "limits",
+                "created_at", "error", "hardware", "title", "revision"):
         public[key] = report.get(key)
     public["label"] = label(report.get("preset"))
     return public
@@ -131,13 +133,22 @@ class Desktop:
         if op == "compare":
             fields(args, "ids")
             return self.compare(args["ids"])
+        if op == "export_comparison":
+            fields(args, "ids", "method", "format")
+            if args["method"] != COMPARISON_VERSION:
+                raise ValueError("This comparison method is unavailable. Review a new comparison.")
+            kind = args["format"]
+            if not isinstance(kind, str) or kind not in FORMATS:
+                raise ValueError("Choose a supported report format.")
+            return {"content": comparison_report(self.compare(args["ids"]), kind)}
         if op == "export":
             fields(args, "id", "format")
             kind = args["format"]
             if not isinstance(kind, str) or kind not in FORMATS:
                 raise ValueError("Choose a supported report format.")
             stream = io.StringIO()
-            write_report(shareable_report(self.report(args["id"])), stream, kind)
+            report = {**self.report(args["id"]), "includes_output_text": False}
+            write_report(shareable_report(report, include_run_id=False), stream, kind)
             return {"content": stream.getvalue()}
         if op == "disconnect":
             fields(args)

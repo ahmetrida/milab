@@ -1,13 +1,12 @@
 <script lang="ts">
-  import { ArrowLeftRight, ArrowUp, LoaderCircle, Bookmark, X } from '@lucide/svelte'
-  import { ui, when, detail, lesson, openDialog } from './store.svelte'
+  import { ArrowLeftRight, ArrowUp, LoaderCircle, Bookmark, FileDown, X } from '@lucide/svelte'
+  import { ui, when, detail, lesson, openDialog, report } from './store.svelte'
   import { clearComparison } from './history'
   import SavedComparisons from './SavedComparisons.svelte'
   import { metricName, measurement, words } from './format'
   import { call, message } from './bridge'
   let busy = $state(false),
-    error = $state(''),
-    metric = $state('elapsed_ns')
+    error = $state('')
   let comparison = $derived(ui.comparison)
   function remove(i: number) {
     ui.selected.splice(i, 1)
@@ -103,17 +102,33 @@
   <section class="card stack">
     <div class="split">
       <h2>What the runs show</h2>
-      {#if ui.group}
-        <span class="pill good"><Bookmark size={15} />Saved</span>
-      {:else}
+      <div class="wrap">
+        {#if ui.group}
+          <span class="pill good"><Bookmark size={15} />Saved</span>
+        {:else}
+          <button
+            class="secondary"
+            disabled={!!ui.jobs || ui.working}
+            onclick={() => openDialog('saveComparison')}
+          >
+            <Bookmark size={17} />Save comparison
+          </button>
+        {/if}
         <button
-          class="secondary"
-          disabled={!!ui.jobs || ui.working}
-          onclick={() => openDialog('saveComparison')}
+          class="primary"
+          data-focus="export-comparison"
+          disabled={ui.working}
+          onclick={() =>
+            comparison &&
+            report({
+              kind: 'comparison',
+              ids: comparison.runs.map((r) => r.run_id),
+              method: comparison.pairs[0].method_version
+            })}
         >
-          <Bookmark size={17} />Save comparison
+          <FileDown size={17} />Export comparison
         </button>
-      {/if}
+      </div>
     </div>
     {#each comparison.runs as run, i}
       <div class="group tight">
@@ -128,7 +143,7 @@
       </div>
     {/each}
     <label>
-      Measurement<select bind:value={metric}>
+      Measurement<select bind:value={ui.compareMetric}>
         {#each Object.entries(metricName) as [field, label]}<option value={field}>{label}</option>{/each}
       </select>
     </label>
@@ -145,7 +160,7 @@
           <strong>Differences withheld</strong>
           {#each pair.delta_blockers as reason}<span>{reason}</span>{/each}
         </div>
-      {:else if !pair.prompts.some((p) => p.metrics[metric].median_paired_delta_right_minus_left !== null)}
+      {:else if !pair.prompts.some((p) => p.metrics[ui.compareMetric].median_paired_delta_right_minus_left !== null)}
         <p class="callout warn">
           No prompt has enough compatible observations for this measurement. The reason appears alongside
           each prompt.
@@ -164,7 +179,7 @@
             </thead>
             <tbody>
               {#each pair.prompts as p}
-                {const m = $derived(p.metrics[metric])}
+                {const m = $derived(p.metrics[ui.compareMetric])}
                 <tr>
                   <th>{p.prompt_index + 1}</th><td>{measurement(m.left.median, m.unit)}</td><td>
                     {measurement(m.right.median, m.unit)}

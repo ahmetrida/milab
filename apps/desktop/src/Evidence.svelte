@@ -59,7 +59,7 @@
       active = activeJob
     let current = true
     error = ''
-    if (route === 'details' || route === 'report') {
+    if (route === 'details') {
       if (!id) return
       waiting = true
       call('detail', { id })
@@ -100,7 +100,7 @@
     <p role="alert">{error}</p>
     <div><button class="secondary" onclick={() => revision++}>Try again</button></div>
   </section>
-{:else if ui.route === 'details' || ui.route === 'report'}
+{:else if ui.route === 'details'}
   {#if ui.result?.run_id === ui.activeId && ui.result}<Results result={ui.result} />{:else}<p
       class="row"
       role="status"

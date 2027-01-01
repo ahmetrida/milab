@@ -1,4 +1,4 @@
-import { call, message, openResource, saveReport } from './bridge'
+import { call, message, openResource } from './bridge'
 import {
   ui,
   prefs,
@@ -308,11 +308,6 @@ export async function external(destination: Destination) {
     else toast(message(e))
   }
 }
-export const exportReport = () =>
-  runAction(async () => {
-    if (!ui.result) return
-    if (await saveReport(ui.result.run_id, ui.reportMode)) toast('Redacted report saved.')
-  })
 export function showLatest() {
   if (ui.lastKind === 'run') detail(ui.lastJob)
   else go('library', false, true)

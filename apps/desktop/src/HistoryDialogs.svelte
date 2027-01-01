@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { Trash2, FileDown, Bookmark, Check } from '@lucide/svelte'
-  import { ui, go } from './store.svelte'
+  import { ui, report } from './store.svelte'
   import { confirmDelete, dismissEdit, saveName } from './history'
 
   let title = $state(untrack(() => (ui.modal === 'rename' ? ui.edit?.title || '' : '')))
@@ -24,8 +24,10 @@
       class="link"
       disabled={ui.working}
       onclick={() => {
+        if (!pending) return
+        const id = pending.id
         dismissEdit()
-        go('report', true)
+        report({ kind: 'run', id })
       }}
     >
       <FileDown size={17} />Export this run first
@@ -35,7 +37,24 @@
         <strong>These comparisons will also be deleted</strong>
         <ul>
           {#each pending.linked as item}
-            <li>{item.title} <small>· {item.id.slice(0, 8)}</small></li>
+            <li>
+              {item.title} <small>· {item.id.slice(0, 8)}</small>
+              {#if item.problem}
+                <p>{item.problem}</p>
+              {:else}
+                <button
+                  class="link"
+                  aria-label={'Export ' + item.title}
+                  disabled={ui.working}
+                  onclick={() => {
+                    dismissEdit()
+                    report({ kind: 'comparison', ids: [...item.ids], method: item.method })
+                  }}
+                >
+                  <FileDown size={16} />Export
+                </button>
+              {/if}
+            </li>
           {/each}
         </ul>
         <label class="check">

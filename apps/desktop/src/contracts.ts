@@ -1,6 +1,12 @@
 /** The desktop protocol exposes evidence and constrained actions. No paths or free-form URLs. */
 export type Theme = 'system' | 'light' | 'dark'
 export type Format = 'json' | 'html' | 'csv'
+export type ReportSource =
+  { kind: 'run'; id: string } | { kind: 'comparison'; ids: string[]; method: string }
+export interface Preview {
+  content: string
+  digest: string
+}
 export type Fit = 'Recommended' | 'Conditional' | 'Not Recommended' | 'Unverified'
 export type Destination =
   | {
