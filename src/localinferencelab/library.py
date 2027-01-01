@@ -10,6 +10,7 @@ from .hardware import machine_snapshot, model_disk_free
 from .history import utc_now
 from .ollama import installed_models, request, tag_problem
 from .workloads import TASKS
+from .variants import quantization
 
 
 @lru_cache(maxsize=1)
@@ -45,8 +46,10 @@ def describe_models(installed: dict, machine: dict) -> list[dict]:
         digest = model_digest(local) if local else None
         changed = bool(local and record and (digest or "").removeprefix("sha256:") != record["manifest"])
         matched = record if not changed else None
-        details = local.get("details") if local else None
-        quant = text(details.get("quantization_level"), 64) if isinstance(details, dict) else None
+        quant = quantization(local) if local else None
+        conflict = bool(matched and local and quant and quant != matched["quant"])
+        if conflict:
+            matched = None
         size = local.get("size") if local else None
         actual = size if type(size) is int and 0 < size < 2**53 else None
         caps = local.get("capabilities") if local else None
@@ -55,19 +58,28 @@ def describe_models(installed: dict, machine: dict) -> list[dict]:
             problem = "Ollama did not report a usable model digest. Refresh the model list."
         elif isinstance(caps, list) and "completion" not in caps:
             problem = "This model does not advertise text generation."
-        if changed:
+        if conflict:
+            problem = "The reported weight format conflicts with the listed digest. Refresh and verify the source."
+            note = problem
+        elif changed:
             note = "The installed digest differs from the listed variant. Verify the source before use."
         elif not record:
             note = "Installed outside Meridian. Check its source, licence and intended use before testing."
         else:
             note = record["note"]
-        fit = hardware_fit(matched["weight_bytes"] if matched else None, machine)
+        identified = matched and (not local or quant)
+        fit = hardware_fit(matched["weight_bytes"] if identified else None, machine)
+        if matched and local and not quant:
+            fit["reason"] = "The model digest matches, but Ollama did not confirm its weight format. Check the variant."
+        if conflict:
+            fit["reason"] = problem
         rows.append({
             "tag": tag, "name": matched["name"] if matched else tag,
             "local": local is not None, "external": not matched, "changed": changed,
             "digest": digest, "manifest": record["manifest"] if record else None,
             "quant": quant if local else record["quant"],
-            "tasks": matched["tasks"] if matched else [], "note": note,
+            "listed_quant": record["quant"] if record else None,
+            "tasks": matched["tasks"] if identified else [], "note": note,
             "size": actual if local else record["download_bytes"],
             "downloadable": local is None and tag in MODELS,
             "problem": problem, "source": "https://ollama.com/library/" + tag if matched else None, **fit,

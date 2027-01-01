@@ -16,7 +16,7 @@
     prefs,
     tasks,
     byTag,
-    toast,
+    preferenceFeedback,
     openDialog,
     lesson,
     guide,
@@ -25,6 +25,7 @@
   } from './store.svelte'
   import { external } from './runtime'
   import InventoryStatus from './InventoryStatus.svelte'
+  import ModelTerms from './ModelTerms.svelte'
   import TransferStatus from './TransferStatus.svelte'
   import { modelSize, fits, labFor } from './models'
   import Origami from './Origami.svelte'
@@ -73,7 +74,9 @@
     const choose = prefs.defaultModel !== m.tag || prefs.defaultDigest !== m.digest
     prefs.defaultModel = choose ? m.tag : ''
     prefs.defaultDigest = choose ? m.digest || '' : ''
-    toast(choose ? 'Preferred model saved for your next session.' : 'Automatic model selection restored.')
+    void preferenceFeedback(
+      choose ? 'Preferred model saved for your next session.' : 'Automatic model selection restored.'
+    )
   }
   function reset() {
     ui.libQuery = ''
@@ -202,7 +205,11 @@
                 </button>{/each}
             </div>
             <div class="wrap">
-              <strong>{modelSize(m)}</strong><button class="link" onclick={() => lesson(3)}>
+              <strong>{modelSize(m)}</strong><button
+                class="link"
+                data-focus="model-format"
+                onclick={() => lesson(3)}
+              >
                 {m.quant || 'Quantisation unknown'}
               </button>
             </div>
@@ -210,7 +217,11 @@
           <div class="pad group">
             <div class="split">
               <h3>On your device</h3>
-              <button class={'pill ' + fit.tone} onclick={() => openDialog('fit', m.tag)}>
+              <button
+                class={'pill ' + fit.tone}
+                aria-label={'Check hardware fit · ' + fit.label}
+                onclick={() => openDialog('fit', m.tag)}
+              >
                 {fit.label}
               </button>
             </div>
@@ -230,6 +241,7 @@
             {/if}
           </div>
         {/if}
+        <ModelTerms model={m} />
         <details>
           <summary>Identity and source</summary>
           <div class="group tight">
@@ -271,7 +283,7 @@
           {:else}<button
               class="secondary"
               onclick={() => {
-                ui.guideModel = ui.models.filter((r) => r.source).indexOf(m)
+                ui.guideModel = m.tag
                 guide(1)
               }}
             >

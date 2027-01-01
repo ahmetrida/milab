@@ -104,3 +104,35 @@ export function modelChoice(
       : 'Check the source and fit of an installed model, then choose it here.'
   }
 }
+
+type Variant = Pick<
+  Model,
+  'tag' | 'local' | 'external' | 'downloadable' | 'problem' | 'quant' | 'fit' | 'tasks' | 'weights'
+>
+
+/** Compare only identified weights, with a usable route and a task in common. */
+export function lighterOptions<T extends Variant>(models: T[], selected: T, task?: string) {
+  const weights = selected.weights
+  if (!weights || selected.external || selected.problem) return []
+  const tasks = task ? [task] : selected.tasks
+  return models
+    .filter(
+      (m) =>
+        m.tag !== selected.tag &&
+        !m.external &&
+        !m.problem &&
+        !!m.quant &&
+        !!m.weights &&
+        m.weights < weights &&
+        (m.local || m.downloadable) &&
+        (m.fit === 'Conditional' || m.fit === 'Recommended') &&
+        m.tasks.some((t) => tasks.includes(t))
+    )
+    .sort(
+      (a, b) =>
+        Number(b.local) - Number(a.local) ||
+        Number(b.fit === 'Recommended') - Number(a.fit === 'Recommended') ||
+        a.weights! - b.weights!
+    )
+    .slice(0, 2)
+}

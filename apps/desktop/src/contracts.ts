@@ -49,6 +49,10 @@ export interface Model {
   fit: Fit
   reason: string
   estimate: number | null
+  weights: number | null
+  host_budget: number | null
+  gpu_budget: number | null
+  listed_quant: string | null
   problem: string | null
   downloadable: boolean
 }
@@ -99,9 +103,12 @@ export interface Review extends Counts {
   prompts: string[]
   keyed: boolean
   maximum_output: number
+  quant: string | null
+  available_ram: number | null
+  allocations: { context: number; resident: number; graphics: number; observed_at: string }[]
   capabilities: { thinking: boolean; max_context: number | null }
   warnings: string[]
-  settings: Settings
+  settings: Settings & { preset: string | null }
 }
 export interface Job {
   storage_pending?: boolean
@@ -121,6 +128,7 @@ export interface Job {
   owned: boolean
 }
 export interface Transfer {
+  pace?: { bytes_per_second: number; seconds_left: number } | null
   id: string
   state: string
   stage: string
@@ -198,6 +206,8 @@ export interface Trial {
   output_tokens?: number
   prompt_tokens?: number
   load_ns?: number
+  prompt_eval_ns?: number
+  generation_ns?: number
   prompt_tokens_per_second?: number
   generation_tokens_per_second?: number | null
 }
@@ -256,6 +266,12 @@ export interface Summary extends Entry {
   hardware?: { processor?: string; logical_cpus?: number; machine?: string }
 }
 export interface Result extends Summary {
+  host_load?: {
+    cpu_intervals: number
+    median_busy: number | null
+    ram_samples: number
+    lowest_available: number | null
+  } | null
   memory: {
     state: 'off' | 'unavailable' | 'unmatched' | 'not_recorded' | 'unverified' | 'recorded' | 'incomplete'
     preflight_at: string | null

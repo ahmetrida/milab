@@ -1,15 +1,76 @@
 """Record build inputs and their supplied notices without copying checkout paths."""
 
 from collections import defaultdict
+from hashlib import sha256
 from importlib.metadata import distribution
 import json
 from pathlib import Path
 import platform
+import sqlite3
+import ssl
 from subprocess import check_output
 import sys
 import sysconfig
 
 DESKTOP = Path(__file__).resolve().parents[1]
+
+# The published archives omit repository-level notices. Match the exact
+# package releases, including the two different webview2-rs source revisions.
+_WEBVIEW = ("MIT", "webview2-rs-MIT.txt", "https://github.com/wravery/webview2-rs/blob/")
+_UPSTREAM = {
+    "cargo/alloc-stdlib@0.3.0": (
+        "BSD-3-Clause", "alloc-stdlib-BSD-3-Clause.txt",
+        "https://github.com/dropbox/rust-alloc-no-stdlib/blob/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE"),
+    "cargo/tauri-plugin@2.8.1": (
+        "Apache-2.0 OR MIT", "tauri-plugin-MIT.txt",
+        "https://github.com/tauri-apps/tauri/blob/e8a798648533627cda58889c09ec970a47e56dc8/LICENSE-MIT"),
+    **{ref: (*_WEBVIEW[:2], _WEBVIEW[2] + commit + "/LICENSE") for ref, commit in [
+        ("cargo/webview2-com-macros@0.8.1", "dffa41a8a46d3f5565eefbff2de57d38d399f158"),
+        ("cargo/webview2-com@0.39.1", "edc2caf886175ccaebe86078c9cfe1ae2a187328"),
+        ("cargo/webview2-com-sys@0.39.1", "edc2caf886175ccaebe86078c9cfe1ae2a187328"),
+    ]},
+}
+_HASHES = {
+    "alloc-stdlib-BSD-3-Clause.txt": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae",
+    "tauri-plugin-MIT.txt": "9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d",
+    "webview2-rs-MIT.txt": "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73",
+}
+_MIT_PACKAGES = {"npm/is-reference@3.0.3", "npm/locate-character@3.0.0"}
+_MPL_HASH = "c76f740d1521b9bed9ca7a04ad526c310493c62621b1341d623b431736533b30"
+_MIT_GRANT_HASH = "21a2121221d2a35df2d8d333d00a61ed240446b6107092741ff996941acdc919"
+
+
+def reviewed_notice(ref, licence, supplied):
+    """Associate a pinned release with its notice. Never guess a copyright year."""
+    if ref in _UPSTREAM:
+        expected, name, url = _UPSTREAM[ref]
+        text = (DESKTOP / "windows/notices" / name).read_text(encoding="utf-8")
+        if licence != expected or sha256(text.encode()).hexdigest() != _HASHES[name]:
+            raise ValueError(f"Review changed licence or notice for {ref}")
+        return url, text.strip()
+    if ref == "cargo/selectors@0.41.0" and licence == "MPL-2.0":
+        # The crate supplies the MPL source header. Use the full standard
+        # text already included by the locked cssparser dependency.
+        source = "https://crates.io/api/v1/crates/selectors/0.41.0/download"
+        for text, entries in supplied.items():
+            if ("cargo/cssparser@0.38.0 (LICENSE)" in entries
+                    and sha256(text.encode()).hexdigest() == _MPL_HASH):
+                return "MPL-2.0, source " + source, text
+    if ref in _MIT_PACKAGES and licence == "MIT":
+        name, version = ref.removeprefix("npm/").split("@")
+        folder = DESKTOP / "node_modules" / name
+        meta = json.loads((folder / "package.json").read_bytes())
+        if (meta["name"], meta["author"], meta["license"], meta["version"]) != (name, "Rich Harris", "MIT", version):
+            raise ValueError(f"Review changed package attribution for {ref}")
+        # Both archives name their author and declare MIT without a separate
+        # copyright statement. Quote the grant separately from that attribution.
+        grant = (DESKTOP.parents[1] / "LICENSE").read_text(encoding="utf-8")
+        grant = grant[grant.index("Permission is hereby granted"):].strip()
+        if sha256(grant.encode()).hexdigest() != _MIT_GRANT_HASH:
+            raise ValueError(f"Review changed MIT grant for {ref}")
+        return (f"package.json and README.md, https://www.npmjs.com/package/{name}/v/{version}",
+                "Package author: Rich Harris\nDeclared licence: MIT\n\n" + grant)
+    raise ValueError(f"No reviewed notice for {ref}. Check the exact source release before packaging.")
 
 
 def notice_files(folder: Path):
@@ -22,6 +83,7 @@ def notice_files(folder: Path):
 def collect(destination: Path, target: str) -> None:
     components = []
     notices = defaultdict(list)
+    missing = []
 
     def record(ecosystem, name, version, licence, files):
         ref = f"{ecosystem}/{name}@{version}"
@@ -30,10 +92,14 @@ def collect(destination: Path, target: str) -> None:
         if licence:
             item["licenses"] = [{"license": {"name": licence}}]
         components.append(item)
+        found = False
         for file in files:
-            text = file.read_text(encoding="utf-8", errors="replace").strip()
+            text = file.read_text(encoding="utf-8").strip()
             if text:
                 notices[text].append(f"{ref} ({file.name})")
+                found = True
+        if not found:
+            missing.append((ref, licence))
 
     # Include the resolved target graph, including build-time crates. This is not
     # a claim that every module in the graph is present in the final executable.
@@ -61,6 +127,9 @@ def collect(destination: Path, target: str) -> None:
     record("pypi", "PyInstaller", builder.version, "GPL with bootloader exception",
            [builder.locate_file(i) for i in builder.files if i.name == "COPYING.txt"])
 
+    for ref, licence in missing:
+        origin, text = reviewed_notice(ref, licence, notices)
+        notices[text].append(f"{ref} ({origin})")
     bom = {"bomFormat": "CycloneDX", "specVersion": "1.5", "version": 1,
            "metadata": {"component": {"type": "application", "name": "Meridian Inference Lab",
                                       "version": npm["version"]}},
@@ -69,6 +138,11 @@ def collect(destination: Path, target: str) -> None:
     with (destination / "THIRD-PARTY-NOTICES.txt").open("w", encoding="utf-8") as output:
         output.write("Notices supplied with the target Rust graph, frontend dependencies, fonts, "
                      "Python and the worker bootloader. Some tools only run during the build. "
-                     "See build-inputs.cdx.json for declared licences.\n")
+                     "See build-inputs.cdx.json for declared licences.\n\n")
+        output.write(f"Build interpreter libraries: {ssl.OPENSSL_VERSION}, SQLite {sqlite3.sqlite_version}.\n"
+                     "OpenSSL 3 uses Apache-2.0. SQLite core is in the public domain.\n"
+                     "See the CPython notices for libffi and SHA256SUMS.txt for the exact files.\n"
+                     "Review Microsoft runtime redistribution terms separately before distribution.\n"
+                     "WebView2 Runtime, Ollama and model weights are installed separately.\n")
         for notice, names in notices.items():
             output.write("\n" + "-" * 72 + "\n" + "\n".join(sorted(names)) + "\n\n" + notice + "\n")

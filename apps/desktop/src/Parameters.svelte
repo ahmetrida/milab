@@ -1,13 +1,14 @@
 <script lang="ts">
-  import { Minus, Plus, ChevronRight, RotateCcw } from '@lucide/svelte'
+  import { Minus, Plus, BookOpen, RotateCcw } from '@lucide/svelte'
   import { ui, prefs, lesson } from './store.svelte'
-  import { defaults, valid } from './preferences'
+  import { defaults } from './preferences'
   import { increment } from './prompts'
   import type { Settings } from './contracts'
   let { p = $bindable(), forSettings = false }: { p: Settings; forSettings?: boolean } = $props()
   const fields = [
     {
       key: 'context_length',
+      lesson: 4,
       name: 'Context window',
       min: 256,
       max: 32768,
@@ -16,6 +17,7 @@
     },
     {
       key: 'output_tokens',
+      lesson: 8,
       name: 'Output limit',
       min: 1,
       max: 2048,
@@ -24,6 +26,7 @@
     },
     {
       key: 'repeats',
+      lesson: 6,
       name: 'Measured repeats',
       min: 1,
       max: 20,
@@ -32,6 +35,7 @@
     },
     {
       key: 'temperature',
+      lesson: 5,
       name: 'Temperature',
       min: 0,
       max: 2,
@@ -40,6 +44,7 @@
     },
     {
       key: 'seed',
+      lesson: 7,
       name: 'Seed',
       min: -1,
       max: 2147483647,
@@ -48,6 +53,7 @@
     },
     {
       key: 'request_timeout',
+      lesson: 10,
       name: 'Request time limit',
       min: 1,
       max: 600,
@@ -56,6 +62,7 @@
     },
     {
       key: 'run_timeout',
+      lesson: 6,
       name: 'Run time limit',
       min: 1,
       max: 7200,
@@ -68,15 +75,50 @@
     if (!forSettings && k === 'output_tokens') ui.lab.changed = true
     p[k] = increment(value, n, a, b)
   }
-  let problem = $derived(
-    !valid(p) ? 'Check the allowed ranges. The output limit must be smaller than the context.' : ''
-  )
+  function problem(f: (typeof fields)[number]) {
+    const value = p[f.key]
+    if (
+      !Number.isFinite(value) ||
+      value < f.min ||
+      value > f.max ||
+      (f.key !== 'temperature' && !Number.isInteger(value))
+    )
+      return (
+        'Enter a ' +
+        (f.key === 'temperature' ? 'number' : 'whole number') +
+        ' from ' +
+        f.min +
+        ' to ' +
+        f.max +
+        '.'
+      )
+    return f.key === 'output_tokens' && value >= p.context_length
+      ? 'Use fewer tokens than the context window or increase the context.'
+      : ''
+  }
 </script>
+
+{#snippet learn(name: string, id: string, index: number)}
+  <button
+    class="link hint"
+    aria-label={'Lesson for ' + name}
+    title={'Lesson for ' + name}
+    onclick={() => lesson(index, id)}
+  >
+    <BookOpen size={16} />
+  </button>
+{/snippet}
 
 <div class="params group">
   {#each fields as f}
+    {const id = $derived('lab-' + f.key)}
+    {const error = $derived(problem(f))}
     <div class="split control">
-      <label for={'lab-' + f.key}>{f.name}<small>{f.note}</small></label>
+      <div class="field">
+        <div class="row"><label for={id}>{f.name}</label>{@render learn(f.name, id, f.lesson)}</div>
+        <small id={id + '-note'}>{f.note}</small>
+        {#if error}<small class="invalid" role="status" id={id + '-error'}>{error}</small>{/if}
+      </div>
       <div class="number-control">
         <button
           class="icon"
@@ -87,9 +129,12 @@
           <Minus size={16} />
         </button>
         <input
-          id={'lab-' + f.key}
+          {id}
+          data-focus={id}
+          aria-describedby={id + '-note' + (error ? ' ' + id + '-error' : '')}
+          aria-invalid={!!error}
           type="number"
-          step={f.key === 'temperature' ? 0.1 : 1}
+          step={f.key === 'temperature' ? 'any' : 1}
           inputmode={f.key === 'temperature' ? 'decimal' : 'numeric'}
           min={f.min}
           max={f.max}
@@ -110,33 +155,39 @@
     </div>
   {/each}
   <div class="split control">
-    <label for="reasoning">
-      Thinking mode<small>
-        Explicit controls apply only to compatible models. Meridian discards private reasoning.
+    <div class="field">
+      <div class="row">
+        <label for="reasoning">Thinking mode</label>{@render learn('Thinking mode', 'reasoning', 8)}
+      </div>
+      <small id="reasoning-note">
+        Thinking can leave fewer tokens for the visible answer. Use the model default when unsure.
       </small>
-    </label>
-    <select id="reasoning" bind:value={p.think}>
+    </div>
+    <select id="reasoning" data-focus="reasoning" aria-describedby="reasoning-note" bind:value={p.think}>
       <option value={null}>Model default</option>
       <option value={true}>On</option><option value={false}>Off</option>
     </select>
   </div>
   <hr />
-  <label class="check">
-    <input type="checkbox" bind:checked={p.observe_runtime} /><span>
-      Record a runtime snapshot<small>
-        Ask Ollama about context and memory after the trials. This helps check comparisons and cannot show
-        peak usage.
-      </small>
-    </span>
-  </label>
-  <label class="check">
-    <input type="checkbox" bind:checked={p.cold_start} /><span>
-      Include a cold start<small>
-        Unload the model before a separate trial for each prompt. Other apps using it may be interrupted.
-      </small>
-    </span>
-  </label>
-  {#if problem}<p class="callout warn" role="status">{problem}</p>{/if}
+  <div class="split control">
+    <label class="check">
+      <input type="checkbox" data-focus="snapshot" bind:checked={p.observe_runtime} /><span>
+        Record a runtime snapshot<small>
+          Sample system CPU and RAM around measured calls and ask Ollama about context and memory after
+          testing. This helps check comparisons.
+        </small>
+      </span>
+    </label>{@render learn('Record a runtime snapshot', 'snapshot', 2)}
+  </div>
+  <div class="split control">
+    <label class="check">
+      <input type="checkbox" data-focus="cold" bind:checked={p.cold_start} /><span>
+        Include a cold start<small>
+          Unload the model before a separate trial for each prompt. Other apps using it may be interrupted.
+        </small>
+      </span>
+    </label>{@render learn('Include a cold start', 'cold', 6)}
+  </div>
   <div class="split">
     <button
       class="link"
@@ -146,9 +197,6 @@
       }}
     >
       <RotateCcw size={16} />{forSettings ? 'Use original values' : 'Reset to my defaults'}
-    </button>
-    <button class="link" data-focus="learn-ctx" onclick={() => lesson(4)}>
-      About context <ChevronRight size={16} />
     </button>
   </div>
 </div>
@@ -162,11 +210,27 @@
     gap: 20px;
     align-items: flex-start;
   }
-  .control label {
+  .field,
+  .control .check {
     flex: 1;
     min-width: 170px;
     font-size: 16px;
     gap: 5px;
+  }
+  .field .row {
+    gap: 5px;
+  }
+  .hint {
+    width: 30px;
+    height: 30px;
+    justify-content: center;
+  }
+  .field small {
+    display: block;
+  }
+  .invalid {
+    color: var(--risk);
+    margin-top: 5px;
   }
   .control select,
   .number-control {
@@ -220,8 +284,12 @@
     .params select {
       width: 100%;
     }
-    .control label {
+    .field,
+    .control .check {
       flex-basis: auto;
+    }
+    .control:has(.check) {
+      flex-direction: row;
     }
     .number-control .icon {
       width: 41px;

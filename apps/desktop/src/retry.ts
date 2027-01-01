@@ -1,12 +1,17 @@
 import type { Settings, Summary } from './contracts'
 import { defaults, valid } from './preferences'
 
-export const presets = { quick: 'quick-check-v1', exact: 'exact-check-v1', full: 'complete-v1' } as const
+export const presets = {
+  quick: 'quick-check-v1',
+  exact: 'exact-check-v1',
+  strict: 'strict-check-v1',
+  full: 'complete-v1'
+} as const
 export const taskId = (task: string, level: string) =>
   'task-' + task.toLowerCase().replaceAll(' ', '-') + '-' + level.toLowerCase() + '-v1'
 
 function identify(preset: string, tasks: string[], levels: string[]) {
-  for (const mode of ['quick', 'exact', 'full'] as const) {
+  for (const mode of ['quick', 'exact', 'strict', 'full'] as const) {
     if (presets[mode] === preset) return { mode }
   }
   for (const [task, name] of tasks.entries()) {

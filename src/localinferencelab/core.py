@@ -30,7 +30,9 @@ from .preflight import (
     read_prompt_file,
     validate_prompts,
 )
-from .workloads import custom_prompt_identity
+from .workloads import SCORERS, STRICT, custom_prompt_identity
+from .variants import observed_format
+from .load_readings import after_request, cpu_times
 
 DEFAULT_RUN_TIMEOUT = 1800
 MAX_ELAPSED_TIMEOUT = 7200
@@ -100,6 +102,7 @@ def run(
     observe_runtime: bool = False,
     cold_start: bool = False,
     expected_digest: str | None = None,
+    expected_quant: str | None = None,
     think: bool | None = None,
 ) -> dict:
     validate_prompts(prompts, preset=preset, fingerprint=prompt_hash)
@@ -138,7 +141,7 @@ def run(
             "logical_cpus": os.cpu_count(),
         },
         "preset": preset,
-        "evaluation": "exact-answer-v1" if expected else None,
+        "evaluation": SCORERS.get(preset) if expected else None,
         "runtime_observation": None,
         "observe_runtime": observe_runtime,
         "load_policy": "unloaded_then_warmup" if cold_start else "warmup_and_repeat",
@@ -203,16 +206,16 @@ def run(
             if version is None:
                 raise RuntimeError("Local Ollama returned an invalid version")
             digest = _metadata_text(metadata.get("digest"), 128)
+            details = {}
             if expected_digest is not None:
                 if not digest or digest != expected_digest:
                     raise ValueError("The selected model changed after review. Refresh the library and review it again.")
-                local_capabilities(
-                    model, request("/api/show", {"model": model}, timeout=budget(), cancel=stop),
-                    context=context_length, think=think,
-                )
-            details = metadata.get("details")
-            quantization = details.get("quantization_level") if isinstance(details, dict) else None
-            report.update(model_digest=digest, engine_version=version, quantization=_metadata_text(quantization, 64))
+                details = request("/api/show", {"model": model}, timeout=budget(), cancel=stop)
+                local_capabilities(model, details, context=context_length, think=think)
+            quantization = observed_format(metadata, details)
+            if expected_quant is not None and quantization != expected_quant:
+                raise ValueError("The weight format changed after review. Refresh the library and review it again.")
+            report.update(model_digest=digest, engine_version=version, quantization=quantization)
             if history is not None:
                 history.update(run_id, report)
 
@@ -232,13 +235,18 @@ def run(
                                 raise RuntimeError("Ollama still lists the model as resident. Cold trial withheld.")
                             remaining = budget()
                         score = bool(expected) and repeat > 0
+                        observe_host = observe_runtime and expected_digest is not None and history is not None and repeat > 0
+                        start_cpu = cpu_times() if observe_host else None
                         sample = generate(
                             {"model": model, "prompt": prompt, "options": options, **controls},
                             timeout=remaining, cancel=stop, include_output=include_output or score,
                         )
+                        if observe_host:
+                            sample["host_reading"] = after_request(start_cpu)
                         if score:
                             sample["exact_result"] = exact_result(
                                 sample.get("response", ""), expected[prompt_index], sample.get("done_reason"),
+                                strict=preset == STRICT,
                             )
                         if not include_output:
                             sample.pop("response", None)

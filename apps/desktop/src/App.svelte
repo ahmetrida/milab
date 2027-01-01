@@ -28,6 +28,7 @@
     dark,
     motionOff,
     persist,
+    defaultsDirty,
     setTheme,
     readDoc
   } from './store.svelte'
@@ -39,6 +40,7 @@
   import Report from './Report.svelte'
   import Learning from './Learning.svelte'
   import Preferences from './Preferences.svelte'
+  import Recovery from './Recovery.svelte'
   import Dialogs from './Dialogs.svelte'
   import { initialize, power, stopWatching, watch } from './runtime'
   import { protectDraft } from './bridge'
@@ -144,7 +146,13 @@
     }
   })
   let hasDraft = $derived(
-    !!ui.lab.draft || ui.lab.custom.length > 0 || ui.modal === 'rename' || ui.modal === 'saveComparison'
+    defaultsDirty() ||
+      !!ui.lab.draft ||
+      ui.lab.custom.length > 0 ||
+      ui.lab.preview.length > 0 ||
+      ui.lab.reading ||
+      ui.modal === 'rename' ||
+      ui.modal === 'saveComparison'
   )
   $effect(() => {
     let active = true
@@ -334,8 +342,16 @@
         <strong>Windows test build</strong> · Your test history is separate. This build uses your installed Ollama.
       </p>
     {/if}
-    {#if ui.prefWarning}<div class="callout warn">
-        Some preferences could not be restored or saved. Your benchmark history is stored separately.
+    {#if ui.prefWriteFailed}<div class="callout warn split" role="alert">
+        <span>
+          Preferences could not be saved. Changes apply in this window. Check available storage and access
+          before closing. Benchmark history is stored separately.
+        </span>
+        <button class="link" onclick={persist}>Retry saving preferences</button>
+      </div>
+    {:else if ui.prefWarning}<div class="callout warn" role="status">
+        Some preferences could not be restored. Check your defaults before starting a test. Your benchmark
+        history is stored separately.
       </div>{/if}
     {#if ui.draftWarning && hasDraft}
       <p class="callout warn" role="alert">
@@ -363,6 +379,7 @@
           </button><button class="secondary" onclick={() => readDoc('help')}> Get help </button>
         </div>
       </section>
+      <Recovery />
     {:else if !ui.ready}
       <p role="status" class="row"><LoaderCircle class="spin" />Opening Meridian…</p>
     {:else}

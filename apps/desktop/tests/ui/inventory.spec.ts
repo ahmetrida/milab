@@ -323,3 +323,88 @@ test('a replaced preference never silently switches to the suggested model', asy
   await expect(model).toHaveValue(fallback)
   expect(session.errors).toEqual([])
 })
+
+test('explains a specific format and separate memory budgets without a download', async ({
+  page,
+  session
+}) => {
+  await nav(page, 'Model Library')
+  await page.locator('[data-model="qwen3:4b"]').click()
+  await page.getByRole('button', { name: /Check hardware fit/ }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('qwen3:4b')
+  await expect(dialog).toContainText('Q4_K_M')
+  await expect(dialog).toContainText('Host RAM')
+  await expect(dialog).toContainText('One graphics device')
+  await dialog.getByRole('button', { name: 'How weight formats differ' }).click()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(dialog).toContainText('qwen3:4b')
+  if (process.env.MERIDIAN_SCREENSHOTS)
+    await page.screenshot({ path: process.env.MERIDIAN_SCREENSHOTS + '/fit-options.png' })
+  await page.setViewportSize({ width: 340, height: 690 })
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.model-panel')).toContainText('qwen3:4b')
+  expect(session.network).toEqual([])
+  expect(session.errors).toEqual([])
+})
+
+test('download consent shows the exact offline licence before transfer and respects installed tags', async ({
+  page,
+  session
+}) => {
+  const state = await inventory(page)
+  state.tags = [tag]
+  await connect(page)
+  await nav(page, 'Model Library')
+  for (const [name, licence] of [
+    [fallback, 'Apache'],
+    ['gemma3:1b', 'Gemma']
+  ]) {
+    await page.locator('[data-model="' + name + '"]').click()
+    await page.locator('.model-panel').getByRole('button', { name: 'Review download' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText(name)
+    await dialog.locator('summary').filter({ hasText: 'Read offline' }).click()
+    await expect(dialog.getByRole('region', { name: new RegExp(licence) })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(dialog).not.toBeVisible()
+  }
+  await nav(page, 'Learning Hub')
+  await page.locator('[data-focus="course-Guides1"]').click()
+  await page.getByRole('combobox', { name: 'Model variant' }).selectOption(tag)
+  await page.locator('.sequence button').nth(2).click()
+  await expect(page.locator('.current-step')).toContainText('already present')
+  await page.locator('.sequence button').last().click()
+  await page.getByRole('button', { name: 'Set up Quick Check' }).click()
+  await expect(page.getByRole('combobox', { name: 'Model', exact: true })).toHaveValue(tag)
+  expect(session.errors).toEqual([])
+})
+
+test('review every notice from download consent without starting a transfer or losing the selected tag', async ({
+  page,
+  session
+}) => {
+  await inventory(page)
+  await connect(page)
+  await nav(page, 'Model Library')
+  await page.locator('[data-model="' + fallback + '"]').click()
+  const trigger = page.locator('.model-panel').getByRole('button', { name: 'Review download' })
+  await trigger.press('Enter')
+  const dialog = page.getByRole('dialog')
+  const links = dialog.locator('button[data-notice]')
+  await expect(links).toHaveCount(8)
+  await page.setViewportSize({ width: 370, height: 610 })
+  for (const link of await links.all()) {
+    const title = (await link.innerText()).trim()
+    await link.press('Space')
+    await expect(dialog).toHaveAccessibleName(title)
+    await dialog.getByRole('button', { name: 'Done' }).press('Enter')
+    await expect(link).toBeFocused()
+    await expect(dialog).toContainText(fallback)
+    await expect.poll(() => dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(2)
+  }
+  await dialog.getByRole('button', { name: 'Cancel' }).press('Enter')
+  await expect(trigger).toBeFocused()
+  expect(session.network).toEqual([])
+})

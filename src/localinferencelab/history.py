@@ -15,6 +15,7 @@ from uuid import uuid4
 from .saved import INVALID, Saved
 from .storage import ensure_database, utc_now
 from .workloads import request_counts
+from .variants import recent_allocations
 
 SCHEMA_VERSION = 1
 HEARTBEAT_SECONDS = 2
@@ -277,6 +278,13 @@ class History:
                 (run_id, end - offset, offset),
             ).fetchall()
         return [json.loads(row[0]) for row in rows]
+
+    def allocations(self, review: dict) -> list[dict]:
+        with self._connect() as db:
+            return recent_allocations(
+                db, model=review["model"], digest=review["digest"], version=review["version"],
+                quant=review["quant"], context=review["settings"]["context_length"],
+            )
 
     def list(self, limit: int = 50) -> list[dict]:
         if not 1 <= limit <= 1000:

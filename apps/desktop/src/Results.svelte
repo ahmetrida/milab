@@ -8,13 +8,14 @@
   import { trialCounts } from './trialCounts'
   import Pager from './Pager.svelte'
   import Retry from './Retry.svelte'
+  import TimingDetails from './TimingDetails.svelte'
   import RunMemory from './RunMemory.svelte'
   import Origami from './Origami.svelte'
   let { result: r }: { result: Result } = $props()
-  let page = $state(0)
   let n = $derived(r.samples.length)
   let counts = $derived(trialCounts(r))
   const size = 15
+  let page = $derived(Math.min(ui.trialPage, Math.max(0, Math.ceil(n / size) - 1)))
   function compare() {
     startCompare(r)
   }
@@ -101,8 +102,33 @@
           </strong>
         </div>{/if}
     </div>
+    {#if r.evaluation_summary}
+      {const score = $derived(r.evaluation_summary)}
+      <details>
+        <summary>How the score was counted</summary>
+        <dl>
+          <dt>Correct among eligible answers</dt>
+          <dd>{score.scored ? score.correct + ' / ' + score.scored : 'Inconclusive'}</dd>
+          <dt>Eligible across the plan</dt>
+          <dd>{score.scored} / {score.planned}</dd>
+          <dt>Confirmed correct across the plan</dt>
+          <dd>{score.scored ? score.correct + ' / ' + score.planned : 'Inconclusive'}</dd>
+        </dl>
+        <p class="small">
+          {score.planned - score.scored} planned attempts had no grade. Excluded answers and missing requests
+          do not count as wrong. Repeats use the same prompts.
+        </p>
+        <p class="small">
+          {r.preset === 'strict-check-v1'
+            ? 'Strict Check V1 trims outer whitespace. Capitalisation, punctuation and internal spaces must match.'
+            : 'Exact Check V1 ignores case and normalises spaces around commas. Extra words can change the result.'}
+        </p>
+      </details>
+    {/if}
     <div class="wrap">
-      <button class="link" onclick={() => lesson(8)}>How grading works<ChevronRight size={16} /></button>
+      <button class="link" data-focus="result-grading" onclick={() => lesson(8)}>
+        How grading works<ChevronRight size={16} />
+      </button>
       {#if r.status === 'complete' && byTag(r.model)?.local && byTag(r.model)?.digest === r.model_digest}<button
           class="link"
           onclick={() => labFor(r.model)}
@@ -115,7 +141,9 @@
   <section class="card stack">
     <div class="split">
       <h2>Response time</h2>
-      <button class="link" onclick={() => lesson(10)}>About speed<ChevronRight size={17} /></button>
+      <button class="link" data-focus="result-speed" onclick={() => lesson(10)}>
+        About speed<ChevronRight size={17} />
+      </button>
     </div>
     <div class="stats">
       <div>
@@ -136,7 +164,8 @@
       Elapsed time includes the local request through its final stream frame. Warm-ups and unloaded trials
       are separate. A completed request can still lack a full answer.
     </p>
-    <RunMemory memory={r.memory} />
+    <TimingDetails result={r} />
+    <RunMemory memory={r.memory} load={r.host_load} completed={r.execution.completed} />
     <details>
       <summary>Run settings and device evidence</summary>
       <dl>
@@ -253,7 +282,7 @@
           </tbody>
         </table>
       </div>
-      <Pager {page} count={Math.ceil(n / size)} change={(p) => (page = p)} />
+      <Pager {page} count={Math.ceil(n / size)} change={(p) => (ui.trialPage = p)} />
     {:else}<p>No trial was saved for this run.</p>{/if}
     <details>
       <summary>Method and limitations</summary>

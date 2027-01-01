@@ -25,11 +25,15 @@
   } from './store.svelte'
   import { freshPreferences } from './preferences'
   import { documents } from './documents'
+  import OfflineDocuments from './OfflineDocuments.svelte'
   import { guides } from './guides'
   import { fits } from './models'
   import { graphicsNote, staleHint } from './readings'
   import { external, refresh, discard, start, download, cancel } from './runtime'
   import Finder from './Finder.svelte'
+  import ModelTerms from './ModelTerms.svelte'
+  import FitDetails from './FitDetails.svelte'
+  import VariantReview from './VariantReview.svelte'
   import Setup from './Setup.svelte'
   import HistoryDialogs from './HistoryDialogs.svelte'
   import { dismissEdit } from './history'
@@ -105,8 +109,11 @@
         }))
     ]
   })
+  let previousDocument = ''
   $effect(() => {
     const key = ui.modal
+    const returning = previousDocument
+    previousDocument = key === 'document' ? ui.parameter : ''
     if (!key) {
       if (box.open) {
         box.close()
@@ -122,6 +129,14 @@
     untrack(() =>
       tick().then(() => {
         if (!box.open || ui.modal !== key) return
+        if (returning && (key === 'setup' || key === 'download')) {
+          const link = box.querySelector<HTMLButtonElement>('[data-notice="' + CSS.escape(returning) + '"]')
+          if (link && !link.disabled) {
+            link.focus({ preventScroll: true })
+            link.scrollIntoView({ block: 'center', behavior: 'instant' })
+            return
+          }
+        }
         box.scrollTo({ top: 0 })
         box.querySelector<HTMLElement>('[data-initial],#modalHeading')?.focus({ preventScroll: true })
         if (key === 'search' || key === 'rename' || key === 'saveComparison') {
@@ -138,12 +153,21 @@
     else if (['rename', 'saveComparison', 'delete'].includes(ui.modal)) dismissEdit()
     else closeDialog()
   }
+  function handleEscape(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+    // A webview may make repeated native cancel events non-cancellable. Resolve
+    // one layer here so closing a document cannot also dismiss its parent.
+    event.preventDefault()
+    event.stopPropagation()
+    if (!event.repeat) dismiss()
+  }
 </script>
 
 <dialog
   bind:this={box}
   class={ui.modal}
   aria-labelledby="modalHeading"
+  onkeydown={handleEscape}
   oncancel={(e) => {
     e.preventDefault()
     dismiss()
@@ -181,11 +205,16 @@
               <summary>{notice}</summary>
               <pre>{text}</pre>
             </details>{/each}
-          {#if ui.parameter === 'help'}<div class="wrap">
-              <button class="secondary" onclick={() => guide(0)}>Setup guide</button><button
-                class="link"
-                onclick={() => external({ site: 'project' })}
-              >
+          {#if ui.parameter === 'security'}
+            <div>
+              <button class="link" onclick={() => external({ site: 'security' })}>
+                Open GitHub Security<ArrowUpRight size={16} />
+              </button>
+            </div>
+          {:else if ui.parameter === 'help'}<div class="wrap">
+              {#if ui.ready}<button class="secondary" onclick={() => guide(0)}>
+                  Setup guide
+                </button>{/if}<button class="link" onclick={() => external({ site: 'project' })}>
                 Project on GitHub<ArrowUpRight size={16} />
               </button>
             </div>{/if}
@@ -252,14 +281,7 @@
           </div>
           <p>{fits(model).hint}</p>
           {#if ui.device}<small>Checked {when(ui.device.observed_at)}</small>{/if}
-          {#if model.estimate}<p class="pad">
-              The short-context estimate of {bytes(model.estimate)} includes model weights and a provisional 384
-              MiB runtime allowance. Longer contexts can need more memory.
-            </p>{/if}
-          <p class="copy">
-            Fit is a starting point. Actual memory use, speed and response quality depend on your workload.
-            Try a short benchmark first.
-          </p>
+          <FitDetails {model} />
           <div class="actions">
             <button class="link" onclick={() => lesson(2)}>Learn about memory</button><button
               class="secondary"
@@ -291,12 +313,16 @@
             <dt>Source</dt>
             <dd>registry.ollama.ai</dd>
             <dt>Variant</dt>
-            <dd>{model.tag}</dd>
+            <dd>{model.tag} · {model.quant || 'Format unconfirmed'}</dd>
+            <dt>Layers and configuration</dt>
+            <dd>{number(model.size)} bytes</dd>
             <dt>Destination</dt>
             <dd>Ollama’s configured model storage</dd>
             <dt>Free space estimate</dt>
             <dd>{ui.readingsStale ? 'Refresh to check' : bytes(ui.device?.disk_free)}</dd>
           </dl>
+          <ModelTerms {model} />
+          <OfflineDocuments />
           <details><summary>Expected SHA-256</summary><code>{model.manifest}</code></details>
           <button class="link left" onclick={() => external({ site: 'model', tag: ui.parameter })}>
             Model source and terms<ArrowUpRight size={16} />
@@ -326,9 +352,11 @@
           </div>
           <p>
             {r.warmups} warm-ups{r.unloaded ? ' and ' + r.unloaded + ' unloaded trials' : ''} are outside the
-            measured set. {r.keyed
-              ? 'Exact Check grades complete, visible answers. Extra words can cause a mismatch.'
-              : 'This workload measures execution and timing. It has no answer key.'}
+            measured set. {r.settings.preset === 'strict-check-v1'
+              ? 'Strict Check grades 10 maths and 8 text prompts. It trims outer whitespace and requires exact case, punctuation and internal spaces. Only visible answers with a normal stop qualify.'
+              : r.keyed
+                ? 'Exact Check grades complete, visible answers. Extra words can cause a mismatch.'
+                : 'This workload measures execution and timing. It has no answer key.'}
           </p>
           <dl class="facts">
             <dt>Output per request</dt>
@@ -342,6 +370,13 @@
             <dt>Request · Run time limits</dt>
             <dd>{r.settings.request_timeout}s · {r.settings.run_timeout}s</dd>
           </dl>
+          {#if r.settings.observe_runtime}
+            <p class="small">
+              Local history will include available system CPU and RAM readings around measured requests and
+              an Ollama snapshot after testing.
+            </p>
+          {/if}
+          <VariantReview review={r} />
           {#each r.warnings as warning}<p class="callout warn">{warning}</p>{/each}
           <details>
             <summary>Model digest and prompts</summary><code>{r.digest}</code>
@@ -384,14 +419,16 @@
           <HistoryDialogs />
         {:else if ui.modal === 'reset'}
           <p>
-            This resets appearance, lesson progress, agreements, model preference and future test defaults.
-            Your current test settings, saved runs and installed models will stay intact.
+            This resets appearance, lesson progress, agreements, model preference and future test defaults,
+            including unsaved edits to those defaults. Your current test settings, saved runs and installed
+            models will stay intact.
           </p>
           <div class="actions">
             <button class="secondary" onclick={dismiss}>Cancel</button><button
               class="danger"
               onclick={() => {
                 Object.assign(prefs, freshPreferences())
+                ui.defaultsDraft = { ...prefs.config }
                 ui.setupTerms = ui.setupUse = false
                 ui.answers = {}
                 ui.sliders = {}
@@ -454,6 +491,7 @@
     }
   }
   dialog.document,
+  dialog.fit,
   dialog.review {
     width: min(752px, calc(100vw - 30px));
   }
@@ -492,6 +530,9 @@
   .modal-body {
     padding: 3px var(--inset) var(--inset);
     --gap: 20px;
+  }
+  .modal-body :global(:focus-visible) {
+    scroll-margin-block-start: 6rem;
   }
   .mini {
     gap: 4px;

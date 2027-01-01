@@ -2,7 +2,7 @@
   import { Check, FileCode2, FileDown, FileText, LoaderCircle, ShieldCheck, Table2 } from '@lucide/svelte'
   import type { Format, Preview, ReportSource } from './contracts'
   import { message, previewReport, saveReport } from './bridge'
-  import { ui, bytes, toast } from './store.svelte'
+  import { ui, bytes, toast, lesson } from './store.svelte'
 
   let { source }: { source: ReportSource } = $props()
   let preview = $state.raw<Preview | null>(null)
@@ -72,11 +72,20 @@
       </p>
     </div>
   </div>
+  <div class="split">
+    <p class="small">
+      Check the preview before sharing. Timing and settings can still identify a distinctive run.
+    </p>
+    <button class="link" disabled={saving} onclick={() => lesson(11, 'format-' + format)}>
+      Privacy and sharing
+    </button>
+  </div>
   <div class="formats" role="group" aria-label="Report format">
     {#each formats as option}
       <button
         class="row"
         data-format={option.key}
+        data-focus={'format-' + option.key}
         aria-pressed={format === option.key}
         disabled={saving}
         onclick={() => (ui.reportMode = option.key)}

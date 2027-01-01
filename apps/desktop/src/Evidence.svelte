@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte'
   import { ArrowRight, ArrowLeftRight, ChevronRight, Plus, LoaderCircle, RefreshCw } from '@lucide/svelte'
   import { ui, go, byTag, when, detail, object } from './store.svelte'
   import { call, message } from './bridge'
@@ -15,7 +16,7 @@
   let waiting = $state(false),
     error = $state(''),
     revision = $state(0)
-  let searchTimer: ReturnType<typeof setTimeout>
+  let searchTimer: ReturnType<typeof setTimeout> | undefined
   let comparing = $derived(ui.route === 'compare')
   let page = $derived(ui.history)
   let activeJob = $derived(ui.jobs?.id)
@@ -36,12 +37,16 @@
   function search(immediate = false) {
     clearTimeout(searchTimer)
     const apply = () => {
+      searchTimer = undefined
       ui.resultQuery = term.trim().slice(0, 128)
       ui.resultOffset = 0
     }
     if (immediate) apply()
     else searchTimer = setTimeout(apply, 220)
   }
+  onDestroy(() => {
+    if (searchTimer !== undefined) search(true)
+  })
   function select(r: Entry) {
     if (ui.selected.some((x) => x.run_id === r.run_id) || ui.selected.length >= 5) return
     ui.selected.push(r)
@@ -93,7 +98,6 @@
     }
     return () => {
       current = false
-      clearTimeout(searchTimer)
     }
   })
 </script>

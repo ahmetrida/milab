@@ -36,6 +36,7 @@
   import Finder from './Finder.svelte'
   import Icon from './Icon.svelte'
   import LessonArt from './LessonArt.svelte'
+  import ModelTerms from './ModelTerms.svelte'
   const art = [11, 2, 10, 7, 5, 0, 9, 4, 8, 6, 3, 1]
   const cats = ['All', 'Lessons', 'Guides']
   const options = ['Windows', 'macOS', 'Linux']
@@ -77,9 +78,26 @@
   let done = $derived(prefs.completed.length)
   let manual = $derived(guides[ui.guide])
   let step = $derived(manual.steps[ui.step])
-  let os = $derived(options.includes(ui.guideOS) ? ui.guideOS : 'Windows')
+  let os = $derived(ui.guideOS || (options.includes(primaryOS()) ? primaryOS() : 'Windows'))
   let models = $derived(ui.models.filter((m) => m.source))
-  let chosen = $derived(models[ui.guideModel] || models[0])
+  let chosen = $derived(models.find((model) => model.tag === ui.guideModel))
+  let ready = $derived(
+    !!(
+      ui.online &&
+      chosen?.local &&
+      chosen.digest &&
+      !chosen.changed &&
+      !chosen.problem &&
+      !ui.readingsStale &&
+      !ui.checkingModels
+    )
+  )
+  let canCreate = $derived(
+    ready &&
+      !ui.models.some(
+        (model) => model.local && ['my-local-variant', 'my-local-variant:latest'].includes(model.tag)
+      )
+  )
   let current = $state<HTMLElement>()
   function check(n: number) {
     ui.answers[idx] = n
@@ -102,8 +120,13 @@
     })
   }
   function command(key: string) {
-    if (key === 'file') return 'FROM ' + chosen.tag + '\nPARAMETER temperature 0.3'
-    if (key === 'pull') return 'ollama pull ' + chosen.tag
+    if (key === 'checksum') {
+      const file = os === 'Windows' && ui.guide === 5 ? 'Meridian-Windows-x64-test.zip' : 'file-to-check'
+      if (os === 'Windows') return "Get-FileHash -LiteralPath '.\\" + file + "' -Algorithm SHA256"
+      return (os === 'macOS' ? 'shasum -a 256' : 'sha256sum') + " -- './" + file + "'"
+    }
+    if (key === 'file' && chosen) return 'FROM ' + chosen.tag + '\nPARAMETER temperature 0.3'
+    if (key === 'pull' && chosen) return 'ollama pull ' + chosen.tag
     return key
   }
   async function copy(code: string) {
@@ -276,7 +299,7 @@
           <p class="copy">{manual.description}</p>
         </div>
       </div>
-      {#if [0, 5].includes(ui.guide)}
+      {#if [0, 4, 5].includes(ui.guide)}
         <div class="wrap">
           <span class="small">Instructions for</span>
           <div class="segment" role="group" aria-label="Operating system">
@@ -288,7 +311,8 @@
       {:else if [1, 3].includes(ui.guide)}
         <label class="picker">
           Model variant<select bind:value={ui.guideModel}>
-            {#each models as m, i}<option value={i}>{m.tag} · {modelSize(m)}</option>{/each}
+            {#if !chosen}<option disabled value={ui.guideModel}>Choose an available variant</option>{/if}
+            {#each models as m}<option value={m.tag}>{m.tag} · {modelSize(m)}</option>{/each}
           </select>
         </label>
       {/if}
@@ -307,7 +331,11 @@
             <small>Step {ui.step + 1} of {manual.steps.length}</small>
             <h2>{step[0]}</h2>
             <p>{step[1]}</p>
-            {#if step[2] === 'download'}
+            {#if [1, 3].includes(ui.guide) && !chosen}
+              <p class="callout warn">
+                This variant is no longer listed. Choose a variant above to continue.
+              </p>
+            {:else if step[2] === 'download'}
               {@render external({ site: 'ollama' }, 'Choose Ollama for ' + os)}{@render external(
                 { site: 'ollama_license' },
                 'Ollama licence'
@@ -315,29 +343,50 @@
             {:else if step[2] === 'platform'}
               <p class="pad">
                 {os === 'Windows'
-                  ? 'Review the installer publisher in Windows. Follow the installer, then open Ollama from Start.'
+                  ? 'Ollama lists Windows 10 22H2 or newer. Check the publisher of OllamaSetup.exe in Windows. Open Ollama from Start. If you need to uninstall, use Installed apps in Settings.'
                   : os === 'macOS'
-                    ? 'Open the verified disk image, move the app to Applications and start it there. Review any system prompts.'
-                    : 'Review Ollama’s Linux documentation for your distribution. Inspect the installation steps before granting administrator access.'}
+                    ? 'Ollama lists macOS Sonoma 14 or newer. Move the verified app to Applications and start it there. Review any system prompts. To remove it, quit Ollama and follow the publisher’s macOS uninstall steps.'
+                    : 'Match the Linux package to your architecture and drivers. Read the official setup steps before granting administrator access. To undo a system installation, follow the matching service and package removal steps.'}
               </p>
+              <p>Back up your model store first. Removing application data can erase local models.</p>
               {@render external({ site: 'ollama' }, 'Read official instructions')}
-            {:else if step[2] === 'model'}
+            {:else if step[2] === 'package'}
+              <p class="pad">
+                {os === 'Windows'
+                  ? 'For a verified Windows test ZIP, use Extract All. Keep resources next to Meridian.exe. Check that the app says Windows test build before using it.'
+                  : os === 'macOS'
+                    ? 'Use a build for your processor. Check the developer identity and Gatekeeper results before opening the application bundle.'
+                    : 'Match the build to your Linux distribution and architecture. Verify its origin before granting execute permission. Run the application as a normal user.'}
+              </p>
+            {:else if step[2] === 'model' && chosen}
               <p class="pad">{chosen.name} · {chosen.tag} · {chosen.quant} · {modelSize(chosen)}</p>
+              {#if chosen.changed || chosen.problem}
+                <p class="callout warn">
+                  The local identity needs review. Confirm the publisher, digest and licence of your
+                  installed model separately.
+                </p>
+              {:else}
+                <ModelTerms model={chosen} />
+              {/if}
               {@render external({ site: 'model', tag: chosen.tag }, 'Check current model terms')}
             {:else if step[2] === 'library'}
               <div>
-                <button class="primary" onclick={() => browse(-1, ui.guide === 1 ? chosen.tag : '')}>
+                <button class="primary" onclick={() => browse(-1, ui.guide === 1 ? chosen?.tag : '')}>
                   View in Model Library <ArrowRight size={18} />
                 </button>
               </div>
-            {:else if step[2] === 'test'}
+            {:else if step[2] === 'test' && chosen}
+              {#if !ready}<p class="callout">
+                  Connect and refresh Model Library to confirm this exact variant before testing.
+                </p>{/if}
               <div>
                 <button
                   class="primary"
+                  disabled={!ready}
                   onclick={() => {
+                    if (!chosen || !ready) return
                     selectMode('quick')
-                    if (chosen.local && !chosen.problem) labFor(chosen.tag)
-                    else go('lab')
+                    labFor(chosen.tag)
                   }}
                 >
                   Set up Quick Check <ArrowRight size={18} />
@@ -360,8 +409,26 @@
                 'Supported import formats'
               )}
             {:else if step[2] === 'releases'}{@render external({ site: 'releases' }, 'Project releases')}
+            {:else if step[2] === 'pull' && (chosen?.local || ui.jobs || ui.checkingModels || ui.readingsStale)}
+              <p class="callout">
+                {chosen?.local
+                  ? 'This tag is already present. Verify its identity before deciding whether to replace it.'
+                  : 'Wait for operations to finish and refresh the library before downloading.'}
+              </p>
+            {:else if ui.guide === 3 && step[2]?.startsWith('ollama create') && !canCreate}
+              <p class="callout">
+                Confirm the installed base and check that my-local-variant is unused. Connect and refresh
+                Model Library before creating a new entry.
+              </p>
             {:else if step[2]}
               {const sample = $derived(command(step[2]))}
+              {#if step[2] === 'checksum'}
+                <p>
+                  Open {os === 'Windows' ? 'PowerShell' : 'a terminal'} in the file’s folder. Replace the name
+                  inside the quotes with the actual file name. Compare all 64 characters of the SHA-256 hash with
+                  a trusted value. This command only reads the file.
+                </p>
+              {/if}
               <div class="pad group">
                 <code>{sample}</code>
                 <div>
@@ -369,6 +436,10 @@
                 </div>
               </div>
               {#if step[2] === 'file'}{@render external({ site: 'model_file' }, 'Modelfile reference')}{/if}
+              {#if step[2] === 'pull' && chosen}<ModelTerms model={chosen} />{@render external(
+                  { site: 'model', tag: chosen.tag },
+                  'Check source and terms before downloading'
+                )}{/if}
             {/if}
           </div>
         {/key}

@@ -276,16 +276,18 @@ def pull_model(tag: str, *, cancel, progress, maximum_bytes: int) -> None:
             digest = frame.get("digest")
             total, completed = frame.get("total"), frame.get("completed")
             if (
-                isinstance(digest, str) and len(digest) == 71 and digest.startswith("sha256:")
+                isinstance(digest, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
                 and type(total) is int and 0 < total <= maximum_bytes
                 and type(completed) is int and 0 <= completed <= total
             ):
                 if digest not in layers and len(layers) >= 32:
                     raise RuntimeError("The download returned too many layer records.")
+                if digest in layers and layers[digest][1] != total:
+                    raise RuntimeError("A layer size changed during download. Refresh the model list before retrying.")
                 layers[digest] = (completed, total)
+                if sum(item[1] for item in layers.values()) > maximum_bytes:
+                    raise RuntimeError("Reported layers exceed the reviewed size. Check the model source.")
             bytes_seen = sum(record[0] for record in layers.values())
-            if bytes_seen > maximum_bytes:
-                raise RuntimeError("Progress exceeded the reviewed download size.")
             if status == "success":
                 succeeded = True
                 break

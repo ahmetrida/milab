@@ -10,13 +10,14 @@ from .comparison import COMPARISON_VERSION, LEGACY_COMPARISON_VERSION, LEGACY_RA
 from .comparison_reports import comparison_report
 from .downloads import Downloads
 from .hardware import run_memory
+from .load_readings import load_summary
 from .history import History
 from .jobs import Jobs
 from .library import inventory, snapshot
 from .metrics import summarize
 from .planning import Review, review
 from .preflight import check_history_space
-from .progress import Progress
+from .progress import LayerProgress, Progress
 from .reports import FORMATS, shareable_report, write_report
 from .saved import identifier, label, name, recorded_output_limit, run_ids
 from .workloads import LEVELS, TASKS, bank, builtins, request_counts
@@ -54,6 +55,7 @@ class Desktop:
         self.history = history
         self.jobs = Jobs(history)
         self.progress = Progress()
+        self.layer_progress = LayerProgress()
         self.transfers = Downloads(history.path)
         self.connected = False
         self.pending: Review | None = None
@@ -79,6 +81,7 @@ class Desktop:
             work.update(self.progress.observe(self.history, work))
         if transfer:
             self.last_download = download
+            transfer["pace"] = self.layer_progress.observe(transfer, monotonic())
             transfer["owned"] = self.transfers.owned() == download and transfer["state"] == "running"
         return {"run": work, "download": transfer}
 
@@ -148,7 +151,7 @@ class Desktop:
         if op == "detail":
             fields(args, "id")
             report = self.report(args["id"])
-            return {**local_view(report), "memory": run_memory(report)}
+            return {**local_view(report), "memory": run_memory(report), "host_load": load_summary(report)}
         if op == "compare":
             fields(args, "ids")
             return self.compare(args["ids"])
@@ -221,8 +224,9 @@ class Desktop:
             self.pending = None
             plan = review(args)
             check_history_space(self.history.path, plan.display["total"])
+            readings = self.history.allocations(plan.display)
             self.pending = plan
-            return plan.display
+            return {**plan.display, "allocations": readings}
         if op == "start":
             fields(args, "review_id")
             key = identifier(args["review_id"])

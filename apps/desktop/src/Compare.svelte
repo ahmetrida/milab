@@ -3,7 +3,7 @@
   import { ui, when, detail, lesson, openDialog, report } from './store.svelte'
   import { clearComparison } from './history'
   import SavedComparisons from './SavedComparisons.svelte'
-  import { metricName, measurement, words } from './format'
+  import { metricName, metricHint, measurement, words } from './format'
   import { changedSettings, conditionValue, limitsDiffer, outputLimit } from './conditions'
   import { call, message } from './bridge'
   let busy = $state(false),
@@ -25,10 +25,16 @@
     busy = true
     error = ''
     const ids = ui.selected.map((row) => row.run_id)
+    const nav = ui.navigation
     const savedId = ui.group?.id
     try {
       const compared = await call('compare', { ids })
-      if (ui.group?.id !== savedId || ui.selected.map((row) => row.run_id).join() !== ids.join()) return
+      if (
+        nav !== ui.navigation ||
+        ui.group?.id !== savedId ||
+        ui.selected.map((row) => row.run_id).join() !== ids.join()
+      )
+        return
       if (ui.group && ui.group.method !== compared.pairs[0].method_version) ui.group = null
       ui.comparison = compared
     } catch (e) {
@@ -78,7 +84,9 @@
             </button>
           </div>
         </div>
-        <button class="link left" onclick={() => detail(row.run_id)}>{row.title || row.model}</button>
+        <button class="link left" data-focus={'slot-' + row.run_id} onclick={() => detail(row.run_id)}>
+          {row.title || row.model}
+        </button>
         <small>{row.title ? row.model + ' · ' : ''}{row.label}</small>
         <small>{outputLimit(row)}</small>
         <small>
@@ -102,7 +110,7 @@
     </p>
   {/if}
   <div class="split">
-    <button class="link" onclick={() => lesson(6)}>Why repeats matter</button>
+    <button class="link" data-focus="compare-repeats" onclick={() => lesson(6)}>Why repeats matter</button>
     <button class="primary" disabled={ui.selected.length < 2 || busy} onclick={compare}>
       {#if busy}<LoaderCircle class="spin" size={17} />{:else}<ArrowLeftRight size={17} />{/if}
       {comparison?.legacy_notice ? 'Compare with current method' : 'Compare selected'}
@@ -155,10 +163,16 @@
       </div>
     {/each}
     <label>
-      Measurement<select bind:value={ui.compareMetric}>
+      Measurement<select
+        data-focus="measurement"
+        aria-describedby="metric-hint"
+        bind:value={ui.compareMetric}
+      >
         {#each Object.entries(metricName) as [field, label]}<option value={field}>{label}</option>{/each}
       </select>
     </label>
+    <p class="small" id="metric-hint">{metricHint[ui.compareMetric]}</p>
+    <button class="link left" onclick={() => lesson(10, 'measurement')}>Explore response speed</button>
     {#if ui.compareMetric === 'generation_tokens_per_second' && !comparison.legacy_notice && rateNote}
       <p class="small" role="status">{rateNote} A dash means the speed is unavailable.</p>
     {/if}

@@ -9,6 +9,8 @@ from uuid import uuid4
 
 from .catalogue import Model, verify_manifest
 from .hardware import MIB, model_disk_free
+from .library import catalogue
+from .variants import quantization
 from .history import History, QUIET_SECONDS, expire_downloads
 from .ollama import RunCancelled, installed_models, pull_model, request
 
@@ -36,6 +38,9 @@ def installed_variant(model: Model, cancel: Event) -> bool:
             or digest.removeprefix("sha256:") != model.manifest):
         raise RuntimeError("The installed tag could not be matched to the reviewed variant. "
                            "Refresh installed models and check the source before continuing.")
+    actual = quantization(entry)
+    if actual and actual != catalogue()[model.tag]["quant"]:
+        raise RuntimeError("The reported weight format conflicts with the reviewed variant. Check the model source.")
     return True
 
 

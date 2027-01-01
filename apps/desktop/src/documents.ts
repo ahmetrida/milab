@@ -1,3 +1,4 @@
+import { notices as modelNotices } from './modelTerms'
 import project from '../../../LICENSE?raw'
 import sans from '../assets/GoogleSansFlex-OFL.txt?raw'
 import code from '../assets/GoogleSansCode-OFL.txt?raw'
@@ -48,15 +49,23 @@ export const documents: Record<string, { title: string; sections: string[][]; no
     sections: [
       [
         'What stays here',
-        'The desktop webview stores preferences, agreement version and lesson progress locally. Local benchmark history uses the existing LocalInferenceLab SQLite database. Stored fields include timestamps, model names, identifiers, device details, settings, prompt fingerprints, counters and trial outcomes. Transfer status is stored separately. Run titles and saved comparison names, ordered references and method versions are stored beside history when you first use them.'
+        'The desktop webview stores preferences, agreement version and lesson progress locally. Local benchmark history uses the existing LocalInferenceLab SQLite database. Stored fields include timestamps, model names, identifiers, device details, settings, prompt fingerprints, counters and trial outcomes. With recording enabled, measured requests can include system CPU and RAM observations and a final Ollama snapshot. Transfer status is stored separately. Run titles and saved comparison names, ordered references and method versions are stored beside history when you first use them.'
       ],
       [
         'Prompts and answers',
         'Custom drafts stay in memory while editing. Tests send prompts to local Ollama. Meridian does not write custom prompt text, answers or thinking text into native benchmark history. The runtime has its own privacy settings. Shared reports remove custom model names, detailed hardware information and custom prompt fingerprints. Inspect them before sharing.'
       ],
       [
-        'Connections',
-        'Connecting asks Ollama on 127.0.0.1 port 11434 for local metadata. A confirmed download contacts the registry and asks Ollama to retrieve model layers. Website links open in your default browser. Meridian includes no advertising or usage analytics.'
+        'When Meridian makes a connection',
+        'Connect Ollama reads local model information on 127.0.0.1 port 11434. While connected, opening the Library or Lab can refresh that information. A confirmed download contacts registry.ollama.ai and asks Ollama to retrieve model files. External links open in your browser. The sites you contact can see your IP address and the requested resource. Meridian includes no advertising or usage analytics.'
+      ],
+      [
+        'How long records stay',
+        'History and comparisons stay on this device until removed. There is no automatic expiry for saved results. Removing a record does not securely erase disk space or remove copies from backups. Protect the profile and exported files with your account and device security settings.'
+      ],
+      [
+        'What others can see in reports',
+        'A desktop report can include a matched public model name and digest, the operating system family, software versions, settings, token counts, timings and score coverage. These details can still identify a test. Review the preview before saving a copy.'
       ],
       [
         'Your controls',
@@ -69,7 +78,7 @@ export const documents: Record<string, { title: string; sections: string[][]; no
     sections: [
       [
         'Verify the source',
-        'Check the exact release, platform, filename, available checksum and publisher. Integrity checks cannot establish that a publisher is trustworthy. Keep your operating system’s protections enabled.'
+        'Check the release, platform, filename and publisher. Compare the full SHA-256 checksum against a trusted value before extracting a package. A verified source commit does not sign the executable. The Windows test executable is unsigned. Stop on a security warning and leave protections enabled.'
       ],
       [
         'If a check fails',
@@ -77,7 +86,7 @@ export const documents: Record<string, { title: string; sections: string[][]; no
       ],
       [
         'Report a concern',
-        'Use support@ahmetrida.com for sensitive concerns. Share only the minimum details needed to reproduce the problem. Omit credentials, private prompts, profile folders and unredacted logs.'
+        'Use the project’s Security page on GitHub to report a vulnerability privately. If private reporting is unavailable, ask the maintainer for a secure contact without describing the issue publicly. Never attach credentials, private prompts, profile folders or unredacted logs.'
       ]
     ]
   },
@@ -87,18 +96,19 @@ export const documents: Record<string, { title: string; sections: string[][]; no
     sections: [
       [
         'Included components',
-        'This interface uses Svelte, Lucide, Google Sans Flex and Google Sans Code. Tauri and its plugins provide native integration. The worker uses Python and SQLite and is built with PyInstaller. Package-level notices require verification for each distribution.'
+        'This interface uses Svelte, Lucide, Google Sans Flex and Google Sans Code. Tauri and its plugins provide native integration. The worker uses Python and SQLite and is built with PyInstaller. The Windows test ZIP includes LICENSE.txt, THIRD-PARTY-NOTICES.txt and the build input inventory build-inputs.cdx.json. Check the notices for the exact build before distribution.'
       ],
       [
         'Separate model licences',
-        'Installing Meridian does not grant rights to every model. Read the licence and usage conditions for the exact variant and Ollama installation.'
+        'Model weights are separate from Meridian. The offline copies below correspond to licence files from four listed Ollama manifests. Review the current conditions and any linked policies for the exact variant. A changed local digest may refer to a different release.'
       ]
     ],
     notices: [
       ['Google Sans Flex', sans],
       ['Google Sans Code', code],
       ['Lucide', lucide],
-      ['Svelte', svelte]
+      ['Svelte', svelte],
+      ...modelNotices
     ]
   },
   limits: {
@@ -110,7 +120,7 @@ export const documents: Record<string, { title: string; sections: string[][]; no
       ],
       [
         'How to read a score',
-        'Only Exact Check V1 uses a verified key. Coverage shows how many planned measurements supplied a gradeable answer. A completed request can have no usable answer.'
+        'Exact Check V1 ignores case and normalises comma spacing. Strict Check V1 trims outer whitespace and requires exact case, punctuation and internal spacing on 18 prompts. Only complete visible answers with a normal stop qualify. Check eligible coverage alongside the score. Other workloads are ungraded.'
       ],
       [
         'Comparisons and suggestions',
@@ -134,8 +144,12 @@ export const documents: Record<string, { title: string; sections: string[][]; no
         'Check Benchmark Results before retrying. If the worker closed unexpectedly, allow up to 45 seconds for its reservation to expire. Committed trials remain in history. Avoid starting a second copy against the same profile.'
       ],
       [
+        'Check local storage',
+        'Open Settings, then Recovery and updates. Choose “Check local profile” to see whether Meridian can read preferences and list saved records. The check cannot repair a database. If it fails, preserve the closed data folder and check free space and access before retrying.'
+      ],
+      [
         'Get help',
-        'Contact support@ahmetrida.com with the operating system, Meridian version and steps to reproduce the issue. Do not send private prompts, credentials, local paths or personal information.'
+        'For an ordinary problem, use Issues on the project’s GitHub page. Include the operating system, Meridian version and what you expected to happen. Issues are public. Leave out names, local paths, private prompts and credentials. For sensitive problems, follow the Security Notice.'
       ]
     ]
   }

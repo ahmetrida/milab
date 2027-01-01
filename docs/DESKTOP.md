@@ -128,6 +128,27 @@ Closing the window asks before stopping owned work or discarding an unsaved cust
 
 The job stages only the host, its verified worker, guides, checksums and dependency notices. It extracts the ZIP, checks its inventory, tests real window startup, duplicate launch and recovery on a disposable runner, then retains the tested ZIP for 14 days. The CycloneDX inventory describes build inputs and includes build-time crates. Distribution, installer testing, independent licence review and code signing are separate decisions. A verified Git commit does not sign the Windows executable.
 
+## Choose a grading method
+
+| Workload | What is evaluated | Default requests |
+| --- | --- | --- |
+| Exact Check V1 | Three original questions, case folded with spaces around commas normalised | 3 warm-ups and 9 measured |
+| Strict Check V1 | Ten integer answers and eight text transformations or extractions. Leading and trailing whitespace is trimmed. Case, punctuation and internal spacing must match. | 18 warm-ups and 54 measured |
+| Complete benchmark | All 120 original prompts. No correctness score. | 120 warm-ups and 360 measured |
+| Task benchmark, Quick Check V1 or custom | Execution and timings. No correctness score. | See the plan before starting |
+
+Strict Check is a separate selection from the original bank. The 18 positions are P085–089, P091, P093–096, P109–111 and P115–119. The other three draft keys were set aside. P090 repeats the answer as the final price, P092 includes the solution as a constant in the question, and P120 returns the same initials in either order. Extraction requests intentionally contain the source text. Difficulty levels describe the tasks as written and have no population calibration. The questions are public. Neither a correct match nor repeated answers establish reasoning ability or absence of training overlap.
+
+The engine checks the preset, ordered text and fingerprint before using a key. The two scoring methods have distinct identifiers. Copying a prompt creates an ungraded custom test. Each grade requires a completed measured request, visible answer, verified normal stop and recorded grade. Accuracy divides correct by eligible. Coverage divides eligible by planned. No eligible answers means inconclusive. Compare coverage alongside time, especially when changing the output cap.
+
+### Read the timing and memory evidence
+
+**Where the time went** separates warm-ups, unloaded trials and measured requests. Durations from Ollama and elapsed times from the client can overlap. The denominator for each timing is the number of saved attempts in that group. The middle-half spread requires five elapsed timings.
+
+With **Record a runtime snapshot** enabled, the desktop samples system CPU counters around measured calls and available RAM immediately afterwards on Windows and Linux. CPU use is the median of usable per-call busy fractions, with each interval given equal weight. Windows uses the counters returned by GetSystemTimes, which can cover a processor group on larger systems. Linux excludes idle and I/O wait and avoids counting guest time twice. Counters can include other apps and a different memory domain from Ollama. Unsupported and zero-length intervals are omitted. RAM readings can miss short peaks. These observations stay in the profile and are omitted from shared reports.
+
+The hardware fit screen keeps host and graphics budgets separate. The weight format is checked at review and again before generation. **Variant and memory history** selects up to three nearby contexts from the 100 most recent completed runs. Each must have the same model tag, digest, format and runtime version with a dated, consistent allocation snapshot. It never extrapolates memory use at a different context. A previously observed allocation cannot guarantee a new run will fit.
+
 ## Preview and save a report
 
 1. Open a finished run in **Benchmark Results** and choose **Export**. For comparisons, choose two to five runs and click **Compare selected**, or reopen a saved comparison. Then choose **Export comparison**. Both routes work with Ollama stopped.
@@ -192,3 +213,27 @@ Use a disposable profile. Keep the first attempt unaided. Record the OS, app rev
 | Repeat using the keyboard, reduced motion, a narrow window and OS scaling. | Focus is visible, controls are reachable, and no content depends on animation. |
 
 For a technical pass, use an externally installed text model, edit a decimal temperature, inspect the digest and settings, then compare repeated runs of the same variant. Record differences withheld by the method as well as differences shown. Do not interpret one machine's timings as a general model ranking.
+
+## Offline profile checks and update review
+
+In **Settings → Recovery and updates**, **Check local profile** reads preference storage and requests the first pages of history and comparisons independently. The usual expired-session recovery applies when opening history. A readable list cannot establish the integrity of every record. The check sends no model requests, opens no websites and performs no repair. If preferences cannot be saved, changes remain active in the current window. Restore access, choose **Retry saving preferences** and confirm the defaults after reopening.
+
+**Verify Meridian** opens the offline package guide. Opening the releases page is a separate action. Keep a complete copy of the closed profile, including any saved comparison index and database companion files. Webview preferences and model weights use separate storage. No schema migration is part of this change.
+
+## Model download evidence
+
+The four managed variants have offline licence files in `apps/desktop/assets/model-terms.json`. Bind each text to its manifest and licence-layer digest. When updating the catalogue, add the configuration and all listed layer sizes to the download total. Recheck the registry, copy the actual licence text unchanged and rerun the catalogue and renderer tests. A matching manifest cannot establish licence compliance or the validity of linked terms.
+
+The download display estimates time from observed changes in layer bytes over several polls. Reused layers can advance without equivalent traffic. A stall, inconsistent counters or the verification stage removes the estimate. Always check the installed digest before using the model. The setup guides present commands as text only.
+
+## Review the notices for a build
+
+All eight documents are available in setup, model download review and **Settings → About Meridian**. Opening a document never grants consent. Use **Done** or Escape to return to the originating control. An external site opens only when you choose its link. Use [GitHub Security](https://github.com/ahmetrida/milab/security) for private reports.
+
+The Windows packaging step associates build inputs in `build-inputs.cdx.json` with entries in `THIRD-PARTY-NOTICES.txt`. It uses package notices first. For a missing notice, `apps/desktop/windows/inventory.py` requires a reviewed match for that exact version. On dependency updates, check the archive, publisher, revision and licence before updating any matching text or digest. A build input may be a tool used only during compilation.
+
+- The Rust packages for alloc-stdlib, tauri-plugin and WebView2 use repository notices from pinned upstream revisions. The tauri-plugin notice uses its MIT option.
+- The selectors crate uses the full MPL 2.0 text also supplied by cssparser. Its source link points to the corresponding crate version.
+- The is-reference and locate-character archives declare MIT and identify their author in package metadata. The notice separates this attribution from the standard permission text.
+
+Before distribution, compare the extracted files with the package manifest, confirm runtime redistribution rights, and review the exact notices, model policies and source availability. Automated checks verify association and integrity. They cannot establish legal approval.

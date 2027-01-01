@@ -15,6 +15,7 @@
     ui,
     prefs,
     byTag,
+    pendingPrompts,
     browse,
     go,
     openDialog,
@@ -36,6 +37,7 @@
   const modes = [
     ['quick', 'Quick Check', 'Timer', 'Three everyday prompts for speed and responsiveness.'],
     ['exact', 'Exact Check', 'FileCheck2', 'Three fixed prompts with exact answer keys.'],
+    ['strict', 'Strict Check', 'Scale', '18 short answers in maths, formatting and extraction.'],
     ['task', 'Task benchmark', 'Box', 'Choose one task and a difficulty.'],
     ['full', 'Complete benchmark', 'LayoutGrid', 'All 120 prompts across ten tasks.'],
     ['custom', 'Custom prompts', 'NotebookPen', 'Write, copy or import your own prompts.']
@@ -260,6 +262,9 @@
           {test?.keyed
             ? 'Only complete, visible answers with a normal stop count towards accuracy.'
             : 'This test measures execution and timing. Answers are ungraded.'}
+          {#if lab.mode === 'strict'}
+            Case, punctuation and internal spaces must match. This checks the requested text only.
+          {/if}
           {lab.mode === 'full' ? 'Allow extra time for the complete collection.' : ''}
         </p>
         {#if lab.params.repeats < 3}<p class="callout warn">
@@ -269,6 +274,11 @@
         {#if lab.mode === 'custom' && lab.draft.trim()}<p class="callout warn">
             Add the unfinished prompt to the list or clear its text to continue.
           </p>{/if}
+        {#if lab.mode === 'custom' && (lab.reading || lab.preview.length)}
+          <p class="callout warn">
+            {lab.reading ? 'Reading your prompt list…' : 'Add or discard the import preview before review.'}
+          </p>
+        {/if}
         {#if lab.error}<p class="callout error" role="alert">{lab.error}</p>{/if}
         <div class="group buttons">
           {#if ui.jobs}<button class="primary" onclick={() => go('work', true)}>
@@ -292,7 +302,7 @@
                 !count ||
                 ui.working ||
                 !valid(lab.params) ||
-                (lab.mode === 'custom' && !!lab.draft.trim())}
+                pendingPrompts()}
             >
               {#if ui.working}<LoaderCircle class="spin" size={17} />Checking…{:else}Review benchmark<ArrowRight
                   size={18}

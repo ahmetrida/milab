@@ -1,6 +1,17 @@
 <script lang="ts">
   import { Monitor, Sun, Moon, ChevronRight, ArrowUpRight } from '@lucide/svelte'
-  import { ui, prefs, setTheme, openDialog, readDoc, toast, primaryOS } from './store.svelte'
+  import {
+    ui,
+    prefs,
+    setTheme,
+    openDialog,
+    readDoc,
+    preferenceFeedback,
+    primaryOS,
+    defaultsDirty,
+    guide
+  } from './store.svelte'
+  import Recovery from './Recovery.svelte'
   import { documents } from './documents'
   import { call, message } from './bridge'
   import { power, refresh, external } from './runtime'
@@ -14,6 +25,7 @@
     ['Local AI', 'Cpu'],
     ['Test defaults', 'SlidersHorizontal'],
     ['Privacy and data', 'ShieldCheck'],
+    ['Recovery and updates', 'RefreshCw'],
     ['About Meridian', 'Info']
   ]
   const themes = [
@@ -21,7 +33,6 @@
     ['light', 'Light', Sun],
     ['dark', 'Dark', Moon]
   ] as const
-  let draft = $state({ ...prefs.config })
   let counts = $state<{ runs: number; comparisons: number }>()
   let issue = $state('')
   const activeJob = $derived(ui.jobs?.id)
@@ -51,12 +62,12 @@
     const model = ui.inventory.find((m) => m.tag === tag)
     prefs.defaultModel = tag
     prefs.defaultDigest = model?.digest || ''
-    toast(tag ? 'Preferred model saved.' : 'Automatic selection restored.')
+    void preferenceFeedback(tag ? 'Preferred model saved.' : 'Automatic selection restored.')
   }
   function save() {
-    if (!valid(draft)) return
-    prefs.config = { ...draft }
-    toast('Defaults saved for new sessions. Your current test is unchanged.')
+    if (!valid(ui.defaultsDraft)) return
+    prefs.config = { ...ui.defaultsDraft }
+    void preferenceFeedback('Defaults saved for new sessions. Your current test is unchanged.')
   }
 </script>
 
@@ -166,9 +177,20 @@
       <section class="card stack">
         <h2>Test defaults</h2>
         <p class="copy">Adjust future sessions. The current test keeps its own settings.</p>
-        <Parameters bind:p={draft} forSettings />
+        <Parameters bind:p={ui.defaultsDraft} forSettings />
+        {#if defaultsDirty()}<p role="status" class="small">
+            Unsaved changes stay in this window until you save or discard them.
+          </p>{/if}
         <div class="actions">
-          <button class="primary" disabled={!valid(draft)} onclick={save}>Save defaults</button>
+          {#if defaultsDirty()}<button
+              class="secondary"
+              onclick={() => (ui.defaultsDraft = { ...prefs.config })}
+            >
+              Discard edits
+            </button>{/if}
+          <button class="primary" disabled={!valid(ui.defaultsDraft) || !defaultsDirty()} onclick={save}>
+            Save defaults
+          </button>
         </div>
       </section>
     {:else if ui.setting === 'Privacy and data'}
@@ -192,11 +214,15 @@
             runs. Resetting preferences leaves all history in place.
           </p>
           <strong>Local storage</strong><code>
-            {primaryOS() === 'Windows'
-              ? '%LOCALAPPDATA%\\LocalInferenceLab'
-              : primaryOS() === 'macOS'
-                ? '~/Library/Application Support/LocalInferenceLab'
-                : '$XDG_DATA_HOME/LocalInferenceLab or ~/.local/share/LocalInferenceLab'}
+            {ui.windowsValidation
+              ? '%LOCALAPPDATA%\\MeridianValidation\\LocalInferenceLab'
+              : primaryOS() === 'Windows'
+                ? '%LOCALAPPDATA%\\LocalInferenceLab'
+                : primaryOS() === 'macOS'
+                  ? '~/Library/Application Support/LocalInferenceLab'
+                  : primaryOS() === 'Linux'
+                    ? '$XDG_DATA_HOME/LocalInferenceLab or ~/.local/share/LocalInferenceLab'
+                    : 'Platform unavailable. Check the profile location before copying data.'}
           </code>
           <p>
             For a backup, close Meridian and all other LocalInferenceLab sessions before copying the
@@ -210,6 +236,23 @@
           </button>
           <button class="secondary" disabled={!!ui.jobs} onclick={() => openDialog('reset')}>
             Reset preferences
+          </button>
+        </div>
+      </section>
+    {:else if ui.setting === 'Recovery and updates'}
+      <Recovery />
+      <section class="card group">
+        <h2>Check for updates</h2>
+        <p>
+          Desktop 0.1.0 · {primaryOS()}. Meridian does not install updates automatically. Check the version,
+          operating system and release notes before switching builds.
+        </p>
+        <div class="wrap">
+          <button class="secondary" data-focus="verify-build" onclick={() => guide(5)}>
+            Verify Meridian
+          </button>
+          <button class="link" onclick={() => external({ site: 'releases' })}>
+            Open project releases<ArrowUpRight size={16} />
           </button>
         </div>
       </section>

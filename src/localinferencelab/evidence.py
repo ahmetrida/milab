@@ -4,7 +4,7 @@ Raw fields are never rewritten. A length stop and an absent answer can both be
 true. In particular, an old nonempty frame can have contained just whitespace.
 """
 
-from .workloads import lookup
+from .workloads import SCORERS, lookup
 
 INTERPRETATION_VERSION = "trial-evidence-v2"
 OBSERVATION_VERSION = "visible-text-v1"
@@ -25,8 +25,8 @@ def verified_preset(report: dict) -> str | None:
 
 
 def has_exact_key(report: dict) -> bool:
-    return (report.get("evaluation") == "exact-answer-v1"
-            and verified_preset(report) == "exact-check-v1")
+    method = SCORERS.get(verified_preset(report))
+    return bool(method and report.get("evaluation") == method)
 
 
 def _visibility(row: dict) -> bool | None:
@@ -121,7 +121,8 @@ def accuracy(completed: list[dict], planned: int, counts: dict) -> dict:
     }
 
 
-def describe(execution: dict, answers: dict, evaluation: dict | None, *, valid: bool) -> dict:
+def describe(execution: dict, answers: dict, evaluation: dict | None, *, valid: bool,
+             strict: bool = False) -> dict:
     """Plain-language statements shared by CLI, web, desktop and reports."""
     n, total = execution["completed"], execution["planned"]
     completion = (f"{n} of {total} measured requests completed." if total is not None
@@ -160,7 +161,10 @@ def describe(execution: dict, answers: dict, evaluation: dict | None, *, valid: 
         notes.append(f"Visibility is unknown for {answers['unknown']} older or incomplete observations.")
     if answers["unresolved"]:
         notes.append(f"{answers['unresolved']} had visible text without a confirmed normal stop.")
-    if valid and evaluation and evaluation["scored"] > evaluation["correct"]:
+    if valid and evaluation and strict:
+        notes.append("Strict Check compares case, punctuation and internal spaces after trimming outer whitespace. "
+                     "It tests the requested text only. A match cannot establish the reasoning behind it.")
+    elif valid and evaluation and evaluation["scored"] > evaluation["correct"]:
         notes.append("Exact Check requires the requested answer alone. Extra words or punctuation can "
                      "make an otherwise correct response miss the key.")
     if valid and evaluation and n and not evaluation["scored"]:

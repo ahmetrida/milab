@@ -16,7 +16,8 @@ export const guides = [
       ],
       [
         'Review the package',
-        'Check the download location, file name, publisher and any available checksum against the release. A valid checksum establishes file identity. You still need to trust the source. Keep device protection on.'
+        'Check the download location, file name, publisher and any available checksum against the release. Keep device protection on. If you cannot establish the source, stop.',
+        'checksum'
       ],
       [
         'Install for your system',
@@ -25,12 +26,12 @@ export const guides = [
       ],
       [
         'Verify the service',
-        'Start Ollama. The command below lists your local models. An empty table is fine. If the service is unreachable, use Ollama’s supported startup steps and review the service address. Meridian uses 127.0.0.1 on port 11434.',
+        'Start Ollama. The command below lists your local models. An empty table is fine. If the service is unreachable, check that Ollama is running locally at 127.0.0.1 on port 11434. Leave network access restricted to this device.',
         'ollama list'
       ],
       [
         'Connect and review privacy',
-        'Open Meridian with the local launcher. Read the terms in Connect Ollama and check the connection. Review network settings in Ollama separately. Only local text models can run here.',
+        'Read both agreements in Connect Ollama. Check network settings in Ollama separately. Stop Meridian disconnects this app. Ollama can keep running.',
         'connect'
       ]
     ]
@@ -57,7 +58,7 @@ export const guides = [
       ],
       [
         'Check the result',
-        'Refresh Model Library. Inspect the installation, tag and identity. An interrupted transfer may still be active in Ollama. Check the service before trying again.',
+        'Refresh Model Library. Compare the installed identity with the listed digest. If a transfer stopped, check Ollama before retrying. Keep your working variant. Before removing a new tag in Ollama, check whether another project uses it.',
         'ollama list'
       ],
       [
@@ -89,7 +90,7 @@ export const guides = [
       ],
       [
         'If a model is missing',
-        'Check your account, storage location and active Ollama service. If your model uses another tool or format, confirm compatibility with Ollama first.',
+        'Check your account, storage location and active Ollama service. A model in another tool may need conversion. Keep the original files and settings. If the digest changed, verify the new source and licence before using it.',
         'support'
       ]
     ]
@@ -106,7 +107,7 @@ export const guides = [
       ],
       [
         'Write a Modelfile',
-        'Save this minimal starting point as plain text in a new folder. Review the FROM tag. You can change settings using the official reference. Keep private details and credentials out of instructions.',
+        'Save this example as a plain text file named Modelfile in a new folder. Check that the FROM tag is installed. A missing tag can trigger a download. Keep private details and credentials out of instructions.',
         'file'
       ],
       [
@@ -116,7 +117,7 @@ export const guides = [
       ],
       [
         'Test separately',
-        'Refresh the library, inspect the new identity and run the same short test on both variants. Keep the original model until you have verified the result.',
+        'Refresh the library. Check the new identity and run the same short test on both variants. If it fails, switch back to the original. Keep your Modelfile and double-check the new tag before removing it in Ollama.',
         'library'
       ]
     ]
@@ -132,16 +133,17 @@ export const guides = [
       ],
       [
         'Check supported formats',
-        'Use the current Ollama import guide to confirm the model architecture, format and available memory. Import takes place in Ollama. Meridian reads its inventory afterward.',
+        'Check the supported architecture in the Ollama guide. A GGUF model can use a file path. Safetensors can require a directory with configuration, tokenizer and all shards. An adapter must match its exact base model. Review the licences for both.',
         'import'
       ],
       [
         'Verify before loading',
-        'Verify the full digest against an independently trusted publication. Scan the file with your normal security tools. Discard mismatches and obtain a fresh verified copy.'
+        'Check every file against the original publication, including configuration and tokenizer files. Scan them with your usual security tools. Stop on any mismatch.',
+        'checksum'
       ],
       [
         'Create a separate entry',
-        'Read the current import instructions before preparing a Modelfile. Check every file reference and choose a distinct tag. Leave existing working models intact.',
+        'Use the official import instructions for your format. Review every path in the Modelfile. Check ollama list before choosing a new name. Import in Ollama, keeping your original weights and working tags intact.',
         'import'
       ],
       [
@@ -163,7 +165,8 @@ export const guides = [
       ],
       [
         'Verify the package',
-        'Where the publisher provides hashes, compare the complete digest and verify the source separately. Keep the files from the same package together. A local checksum alone cannot verify the publisher.'
+        'Check the archive before extracting it. A matching checksum identifies the file. Check the source separately. Development executables can be unsigned even when the source commit carries a verified signature.',
+        'checksum'
       ],
       [
         'Respect device protection',
@@ -171,7 +174,8 @@ export const guides = [
       ],
       [
         'Open the application',
-        'Open the verified Meridian application from its complete installation folder. Keep the bundled worker alongside the app. If a file is missing or has changed, stop and obtain a clean copy from the official project.'
+        'Keep the worker and resources in the same package. Use a new folder for each test build. Back up your closed profile before switching versions. If a file is missing or changed, stop and obtain a clean copy. Check database compatibility before going back to an earlier build.',
+        'package'
       ]
     ]
   }

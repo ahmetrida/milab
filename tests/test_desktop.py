@@ -79,7 +79,7 @@ class DesktopTests(unittest.TestCase):
     def test_new_profile_does_not_contact_ollama_or_accept_one_agreement(self, request):
         initial = self.app.execute("hello", {})
         self.assertEqual(len(initial["tasks"]), 10)
-        self.assertEqual(len(initial["workloads"]), 43)
+        self.assertEqual(len(initial["workloads"]), 44)
         for terms, usage in ((False, True), (True, False), (1, True)):
             with self.assertRaises(ValueError):
                 self.app.execute("connect", {"terms": terms, "usage": usage})
