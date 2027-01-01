@@ -12,11 +12,9 @@
 
 <p align="center"><sub><strong>In Development</strong> &ensp; Local AI is available for testing. Windows development builds are unsigned. Keep security protections enabled.</sub></p>
 
-<p align="center"><a href="#demo">Watch&nbsp;Demo</a> &nbsp;·&nbsp; <a href="#start">Quick&nbsp;Start</a> &nbsp;·&nbsp; <a href="docs/INDEX.md">Documentation</a> &nbsp;·&nbsp; <a href="docs/release/READINESS.md">Release&nbsp;Readiness</a></p>
+<p align="center"><a href="#demo">Watch&nbsp;Demo</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#start">Quick&nbsp;Start</a>&emsp; &emsp;<a href="docs/INDEX.md">Documentation</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="docs/release/READINESS.md">Release&nbsp;Readiness</a></p>
 
 ---
-
-<br>
 
 ## <a name="demo"></a>Product Demo
 
@@ -24,25 +22,25 @@
 
 <sub>28 Seconds &ensp;·&ensp; Exact Check V1 &ensp;·&ensp; Local Linux Run &ensp;·&ensp; Playback Condensed</sub>
 
-<br>
+---
 
 ## Key Architectural Features
 
-<details>
+<details open>
 <summary><strong>1. Model Discovery</strong></summary>
 
 Browse the reviewed catalogue or choose an installed Ollama model. Hardware estimates help you choose what to try.
 
 </details>
 
-<details>
+<details open>
 <summary><strong>2. Repeatable Benchmarks</strong></summary>
 
 Quick Check measures speed. Exact Check also scores short answers against fixed keys. The default plan uses three prompts, three warm-ups and nine measured requests. Use your own prompts for custom tests.
 
 </details>
 
-<details>
+<details open>
 <summary><strong>3. Results & Comparison</strong></summary>
 
 A completed request can still have a wrong or unfinished answer. Exact Check grades visible answers that stop normally. If none qualify, accuracy is unavailable.
@@ -51,21 +49,21 @@ Compare two to five saved runs on desktop or two in the browser and CLI. Meridia
 
 </details>
 
-<details>
+<details open>
 <summary><strong>4. Local History & Privacy</strong></summary>
 
 No Meridian account is required. Default history excludes raw prompts and responses. Review exports before sharing. For offline inference, download your model first, enable [Ollama Local-Only Mode](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features) and restart Ollama.
 
 </details>
 
-<details>
+<details open>
 <summary><strong>5. Roadmap</strong></summary>
 
 Local AI is the first milestone. Cloud AI, AI Advisor and Energy Insights are planned.
 
 </details>
 
-<br>
+---
 
 ## Technology Stack
 
@@ -76,7 +74,7 @@ Local AI is the first milestone. Cloud AI, AI Advisor and Energy Insights are pl
 | Browser Workspace | Flask, Waitress, JavaScript |
 | Windows Compatibility Launcher | Go, Python, Tk |
 
-<br>
+---
 
 ## Project Structure
 
@@ -88,7 +86,7 @@ Local AI is the first milestone. Cloud AI, AI Advisor and Energy Insights are pl
 | `tests/` | Engine and integration tests |
 | `docs/` | Setup, methods and validation guides |
 
-<br>
+---
 
 ## <a name="start"></a>Quickstart & Installation
 
@@ -103,21 +101,21 @@ localinferencelab serve
 
 Open [Local Workspace](http://127.0.0.1:8765/). Keep it on this computer. Press `Ctrl+C` in the terminal to stop it.
 
-<details>
+<details open>
 <summary><strong>Option B · Native Desktop</strong></summary>
 
 Follow the [Desktop Build Guide](docs/DESKTOP.md) for Windows, macOS or Linux. The desktop build uses Python 3.12, Node.js 24 and Rust. The Windows [Desktop Test Guide](docs/WINDOWS-TEST.md) covers the separate test profile.
 
 </details>
 
-<details>
+<details open>
 <summary><strong>Option C · Windows Compatibility Launcher</strong></summary>
 
 The [Windows Setup Guide](docs/GRAPHICAL-SETUP.md) opens the browser version. Extract the whole ZIP. Use Python 3.11 or later with Tcl/Tk. Stop if Windows blocks the unsigned build.
 
 </details>
 
-<details>
+<details open>
 <summary><strong>Option D · Command Line</strong></summary>
 
 After installing the package, replace `MODEL` with an installed model tag.
@@ -132,7 +130,7 @@ Run `localinferencelab history --help` for comparison and export commands.
 
 </details>
 
-<br>
+---
 
 ## Workspace Navigation & Guides
 
@@ -140,13 +138,11 @@ Run `localinferencelab history --help` for comparison and export commands.
 
 [Platform Support](docs/SUPPORT.md) &nbsp;·&nbsp; [Windows Checklist](docs/release/WINDOWS-CHECKLIST.md) &nbsp;·&nbsp; [Contributing](docs/CONTRIBUTING.md)
 
-<br>
+---
 
 ## License
 
 Distributed under the [MIT License](LICENSE). Third-party tools, fonts and model weights have separate terms.
-
-<br>
 
 ---
 
