@@ -19,4 +19,10 @@ Include the affected feature, a short set of steps, and the expected and observe
 
 Describe the user-visible change and the checks that ran. Update relevant guides when a command, option, or limit changes. Check the [Architecture](ARCHITECTURE.md) before changing shared CLI and browser behaviour. Review [Model Catalogue Policy](MODEL-CATALOGUE.md) for catalogue changes.
 
-For benchmark changes, record the workload, settings, runtime version, repeat count, and timing units. Separate fixture results from real inference. Report failed and missing trials. Include the tested conditions with any comparison and disclose what the test did not control. See [Benchmark Variability](validation/BENCHMARK-VARIABILITY.md) and the [Windows V1 Checklist](release/WINDOWS-CHECKLIST.md).
+For benchmark changes, record the workload, settings, runtime version, repeat count, and timing units. Separate fixture results from real inference. Report failed and missing trials. Include the tested conditions with any comparison and disclose what the test did not control. See [Benchmark Variability](validation/BENCHMARK-VARIABILITY.md) and the [Windows checklist](release/WINDOWS-CHECKLIST.md).
+
+## Release versions
+
+Use a short name such as v1.0 in documentation. Use all three [Semantic Versioning](https://semver.org/) fields in release tags and versioned download names. For example, a first candidate could use `v1.0.0-rc.1` and the corresponding [Python version](https://packaging.python.org/en/latest/specifications/version-specifiers/) `1.0.0rc1`. These examples do not announce a release.
+
+After v1.0.0, increment the patch for compatible fixes, the minor version for compatible features and the major version for breaking changes. Version benchmark presets, scoring methods and report schemas independently so earlier results remain interpretable.

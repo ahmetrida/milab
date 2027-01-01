@@ -2,6 +2,8 @@
 
 ## Windows x64 Launcher
 
+Before switching builds, wait for active work to finish and choose **Stop Workspace** in the original launcher. Closing the browser tab leaves the service running. A new launcher can reuse that older service on port 8765. For the separate `Meridian.exe` test build, follow the [desktop test guide](WINDOWS-TEST.md).
+
 1. Download the `lilab-windows-x64` ZIP from a passing Windows launcher workflow. Extract the whole ZIP into a local folder.
 2. Double-click **Launch LocalInferenceLab.exe**. If Python is missing, the launcher can open the official installer page. Install Python 3.11 or newer with Tcl/Tk, then reopen the launcher.
 3. Confirm app dependency installation on first launch. This installs into the current Windows account and requires internet access. The launcher opens the browser when the local service answers its health check.
@@ -21,4 +23,4 @@ Before going offline, install a model, disable [Ollama Cloud Features](https://d
 - Reopening recovers saved experiments through SQLite. Interrupted downloads remain visible in Finder. Ollama may retain layers for a later retry.
 - Model downloads need network access and may resume within Ollama. Cancel closes the workspace request. The UI does not claim Ollama stopped all work or deleted downloaded layers.
 
-See the [Windows V1 Checklist](release/WINDOWS-CHECKLIST.md) for physical GPU, offline and accessibility checks. The hosted launcher smoke verifies the Windows executable entry point and Win32 dependencies. A separate clean-profile test covers first launch.
+See the [Windows launcher checklist](release/WINDOWS-CHECKLIST.md) and [results form](release/WINDOWS-RESULTS.md) for first launch on a clean profile, physical GPU, offline and accessibility checks. The hosted launcher test verifies the executable entry point and Win32 dependencies.

@@ -1,10 +1,10 @@
-# V1 Release Candidate Readiness
+# v1.0 release readiness
 
-The V1 candidate is available for testing. Physical Windows validation is pending.
+Meridian is in development. Windows release validation is still open. Record results for a specific build using the [launcher checklist](WINDOWS-CHECKLIST.md) and [blank results form](WINDOWS-RESULTS.md). The [native desktop test](../WINDOWS-TEST.md) uses a separate executable and profile. Keep the evidence for each build separate.
 
-## Passed Checks
+## Earlier CLI and browser checks
 
-- The candidate passed 49 local tests. Hosted CI ran fixture tests on Windows, Linux, and macOS. The Windows job ran the native launcher self-test and installed the extracted app.
+- The earlier launcher build passed 49 local tests. Hosted CI ran fixture tests on Windows, Linux and macOS. The Windows job ran the native launcher self-test and installed the extracted app.
 - Real Ollama 0.40.25 ran on a Linux CPU with loopback as its only network interface. Chromium completed Exact Check V1 and saved three unloaded trials, three warm-ups and three scored repeats. The keyboard skip link and 320 px dark layout passed. No external browser requests were observed.
 - The CLI reopened a legacy run and a new run from SQLite. JSON kept schema version 1. CSV retained the existing column order and nanosecond values. Standalone HTML contained run conditions and a restrictive content policy. Default exports omitted host details and answer text.
 - Offline CLI comparison used two real models and three measured repeats per prompt. Matching first-answer timings paired. Changing the requested context suppressed elapsed-time deltas. Output token counts and stop reasons still constrain elapsed-time comparisons.
@@ -14,12 +14,12 @@ The V1 candidate is available for testing. Physical Windows validation is pendin
 
 ## Remaining Release Gates
 
-- Run the full [Windows V1 Checklist](WINDOWS-CHECKLIST.md). It covers clean-profile, terminal-free setup by two first-time testers, real GPU placement, download and benchmark cancellation, recovery, history and report exports with Windows disconnected.
+- Complete the [Windows launcher checklist](WINDOWS-CHECKLIST.md) with two first-time testers using clean profiles. Check terminal-free setup, live GPU placement, download and benchmark cancellation, recovery, offline history and report exports.
 - Complete Windows keyboard, 200% zoom, contrast and Narrator checks in both themes. Save anonymised results and address any blocking defects.
 - Capture repeated Windows measurements under stable conditions. Report trial counts, placement evidence, variance and unavailable observations. Keep exact device details and raw diagnostics private.
 
 ## Known Limits
 
-First output is a client-side stream observation that can include reasoning text. It is a proxy for first-token latency. The unloaded trial clears Ollama residency for the selected model while leaving OS file caches in place. Allocation snapshots are sampled after the run. Continuous device placement, per-trial resource sampling and energy measurements are unavailable. Model Finder estimates memory fit. Exact Check V1 scores its fixed prompts only.
+First output measures arrival of a stream frame. A frame may contain reasoning text or several tokens. The unloaded trial clears Ollama residency for the selected model while leaving OS file caches in place. Allocation snapshots taken after the run cannot establish continuous device placement. Model Finder estimates memory fit. Exact Check V1 scores its fixed prompts only.
 
-The GUI runs one model per experiment and compares saved runs. Run each variant in a separate experiment. Real macOS inference remains unverified. Windows launcher builds are unsigned during development. Dependency installation and first model download require internet access. See [Security and Privacy](../SECURITY.md) for the local trust boundary and export rules.
+The browser workspace runs one model per experiment and compares saved runs. Run each variant separately. Real macOS inference remains unverified. Windows development launchers are unsigned. Dependency installation and the first model download require internet access. Stop the previous workspace from its launcher before switching builds. A new launcher can reuse the service already running on port 8765. See [Security and Privacy](../SECURITY.md) for the local trust boundary and export rules.
