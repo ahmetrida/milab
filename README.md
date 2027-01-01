@@ -1,8 +1,8 @@
 <p align="center"><img src="apps/desktop/assets/meridian.svg" width="88" height="88" alt="Meridian Inference Lab (MILab) Logo"></p>
 
-<h1 align="center">Meridian Inference Lab (MILab) — Local AI Benchmarking</h1>
+<h3 align="center">MILab: Meridian Inference Lab</h3>
 
-<h3 align="center">Navigate Intelligence.</h3>
+<p align="center"><strong>Navigate Intelligence with Local AI Benchmarking</strong></p>
 
 <p align="center"><img src="docs/readme/python.svg" alt="Python 3.11+" height="31">&ensp; <img src="docs/readme/ollama.svg" alt="Ollama Local" height="31">&ensp; <img src="docs/readme/sqlite.svg" alt="SQLite History" height="31">&ensp; <img src="docs/readme/flask.svg" alt="Flask Web" height="31"></p>
 
@@ -14,17 +14,13 @@
 
 <p align="center"><a href="#demo">Watch&nbsp;Demo</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#start">Quick&nbsp;Start</a>&emsp; &emsp;<a href="docs/INDEX.md">Documentation</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="docs/release/READINESS.md">Release&nbsp;Readiness</a></p>
 
----
-
-## <a name="demo"></a>Product Demo
+### <a name="demo"></a>Product Demo
 
 <img src="docs/readme/milab.gif" width="960" alt="A local SmolLM2 model completes nine measured requests. Exact Check scores the answers and Meridian previews an HTML report.">
 
 <sub>28 Seconds &ensp;·&ensp; Exact Check V1 &ensp;·&ensp; Local Linux Run &ensp;·&ensp; Playback Condensed</sub>
 
----
-
-## Key Architectural Features
+### Key Architectural Features
 
 <details open>
 <summary><strong>1. Model Discovery</strong></summary>
@@ -63,9 +59,7 @@ Local AI is the first milestone. Cloud AI, AI Advisor and Energy Insights are pl
 
 </details>
 
----
-
-## Technology Stack
+### Technology Stack
 
 | Layer | Technology |
 | --- | --- |
@@ -74,9 +68,7 @@ Local AI is the first milestone. Cloud AI, AI Advisor and Energy Insights are pl
 | Browser Workspace | Flask, Waitress, JavaScript |
 | Windows Compatibility Launcher | Go, Python, Tk |
 
----
-
-## Project Structure
+### Project Structure
 
 | Path | Purpose |
 | --- | --- |
@@ -86,11 +78,9 @@ Local AI is the first milestone. Cloud AI, AI Advisor and Energy Insights are pl
 | `tests/` | Engine and integration tests |
 | `docs/` | Setup, methods and validation guides |
 
----
+### <a name="start"></a>Quickstart & Installation
 
-## <a name="start"></a>Quickstart & Installation
-
-### Option A · Browser Workspace
+#### Option A · Browser Workspace
 
 Install Python 3.11 or later and [Ollama](https://ollama.com/download). Start Ollama with a local text model installed. From the repository root, use a fresh virtual environment.
 
@@ -130,17 +120,13 @@ Run `localinferencelab history --help` for comparison and export commands.
 
 </details>
 
----
-
-## Workspace Navigation & Guides
+### Workspace Navigation & Guides
 
 [Browser Workspace](docs/WORKSPACE.md) &nbsp;·&nbsp; [Benchmark Methods](docs/ARCHITECTURE.md) &nbsp;·&nbsp; [Security & Privacy](docs/SECURITY.md)
 
 [Platform Support](docs/SUPPORT.md) &nbsp;·&nbsp; [Windows Checklist](docs/release/WINDOWS-CHECKLIST.md) &nbsp;·&nbsp; [Contributing](docs/CONTRIBUTING.md)
 
----
-
-## License
+### License
 
 Distributed under the [MIT License](LICENSE). Third-party tools, fonts and model weights have separate terms.
 
