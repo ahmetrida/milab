@@ -4,7 +4,7 @@ Raw fields are never rewritten. A length stop and an absent answer can both be
 true. In particular, an old nonempty frame can have contained just whitespace.
 """
 
-from .presets import PRESETS
+from .workloads import lookup
 
 INTERPRETATION_VERSION = "trial-evidence-v2"
 OBSERVATION_VERSION = "visible-text-v1"
@@ -17,7 +17,7 @@ def is_measured(row: dict) -> bool:
 
 def verified_preset(report: dict) -> str | None:
     name = report.get("preset")
-    preset = PRESETS.get(name)
+    preset = lookup(name)
     if (preset is not None and report.get("prompt_count") == len(preset.prompts)
             and report.get("prompt_sha256") == preset.workload()[1]):
         return name

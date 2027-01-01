@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TextIO
 
 from .catalogue import MODELS
-from .presets import PRESETS
+from .workloads import lookup
 from .preflight import check_output_path
 
 FORMATS = frozenset({"json", "csv", "html"})
@@ -37,7 +37,7 @@ ANSWER_FIELDS = ("visible", "complete", "truncated", "partial", "no_answer",
 GROUP_FIELDS = ("prompt_index", "label", "unit", "attempted", "completed", "eligible",
                 "correct", *ANSWER_FIELDS, "count", "median", "min", "max", "iqr")
 SHARED_DETAILS = {
-    "generation_options": ("temperature", "seed", "num_predict", "num_ctx"),
+    "generation_options": ("temperature", "seed", "num_predict", "num_ctx", "think"),
     "runtime_observation": ("source", "context_length", "vram_reported"),
     "evaluation_summary": ("correct", "scored", "planned", "truncated", "no_answer", "status",
                            "incorrect", "accuracy", "coverage", "correct_over_plan"),
@@ -86,7 +86,7 @@ def shareable_report(report: dict) -> dict:
     if model is None or digest != model.manifest or public.get("model_identity") == "changed":
         public["model"] = "Custom local model"
         public.pop("model_digest", None)
-    preset = PRESETS.get(public.get("preset"))
+    preset = lookup(public.get("preset"))
     if preset is None or public.get("prompt_sha256") != preset.workload()[1]:
         public.pop("prompt_sha256", None)
     if public.get("error"):

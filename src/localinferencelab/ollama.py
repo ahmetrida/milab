@@ -2,6 +2,7 @@
 
 import http.client
 import json
+import re
 import socket
 import threading
 import time
@@ -13,7 +14,8 @@ DEFAULT_REQUEST_TIMEOUT = 300
 MAX_METADATA_BYTES = 8 * 1024 * 1024
 MAX_GENERATION_BYTES = 8 * 1024 * 1024
 MAX_FRAME_BYTES = 256 * 1024
-ROUTES = {"/api/tags": "GET", "/api/version": "GET", "/api/ps": "GET", "/api/generate": "POST", "/api/pull": "POST"}
+ROUTES = {"/api/tags": "GET", "/api/version": "GET", "/api/ps": "GET",
+          "/api/generate": "POST", "/api/pull": "POST", "/api/show": "POST"}
 
 
 class RunCancelled(RuntimeError):
@@ -108,18 +110,50 @@ def _decode(raw: bytes) -> dict:
     return result
 
 
+def is_local_tag(name: str) -> bool:
+    segment = r"[a-zA-Z0-9][a-zA-Z0-9_.-]*"
+    return bool(
+        0 < len(name) <= 254 and ".." not in name
+        and re.fullmatch(rf"{segment}(?:/{segment}){{0,2}}(?::{segment})?", name)
+        and not re.search(r"(^|[:/._-])cloud([:/._-]|$)", name, re.IGNORECASE)
+    )
+
+
+def local_capabilities(name: str, details: dict, *, context: int | None, think: bool | None) -> dict:
+    """Do not forward model templates, local paths, system text or other untrusted fields."""
+    if not is_local_tag(name) or details.get("remote_host") or details.get("remote_model"):
+        raise ValueError("Choose a local model. This entry points to a remote service.")
+    capabilities = details.get("capabilities")
+    if not isinstance(capabilities, list) or "completion" not in capabilities:
+        raise ValueError("Ollama could not confirm text generation for this model. Check the variant and runtime.")
+    if think is not None and "thinking" not in capabilities:
+        raise ValueError("This model has no confirmed thinking control. Choose the runtime default.")
+    info = details.get("model_info")
+    limits = [v for k, v in info.items()
+              if k.endswith(".context_length") and not k.startswith(("vision.", "clip."))
+              and type(v) is int and v > 0] if isinstance(info, dict) else []
+    limit = min(limits, default=None)
+    if context is not None and limit and context > limit:
+        raise ValueError(f"The requested context exceeds this model's reported {limit:,}-token limit.")
+    return {"thinking": "thinking" in capabilities, "max_context": limit}
+
+
 def installed_models(result: dict) -> dict[str, dict]:
     entries = result.get("models")
     if not isinstance(entries, list):
         raise RuntimeError("Local Ollama returned an invalid model list")
     result_by_name = {}
+    seen = set()
     for entry in entries:
         if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
             raise RuntimeError("Local Ollama returned invalid model metadata")
         name = entry["name"]
         if not name or len(name) > 512 or not name.isprintable():
             raise RuntimeError("Local Ollama returned an invalid model name")
-        if entry.get("remote_host") or entry.get("remote_model") or name.casefold().endswith((":cloud", "-cloud")):
+        if name in seen:
+            raise RuntimeError("Ollama listed the same tag twice. Refresh the local model list.")
+        seen.add(name)
+        if entry.get("remote_host") or entry.get("remote_model") or not is_local_tag(name):
             continue
         result_by_name[name] = entry
     return result_by_name

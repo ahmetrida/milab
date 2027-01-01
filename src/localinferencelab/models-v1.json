@@ -1,0 +1,235 @@
+[
+  {
+    "tag": "smollm2:135m",
+    "name": "SmolLM2 135M",
+    "quant": "F16",
+    "manifest": "9077fe9d2ae1a4a41a868836b56b8163731a8fe16621397028c2c76f838c6907",
+    "download_bytes": 270898111,
+    "weight_bytes": 270885952,
+    "tasks": [
+      "Everyday",
+      "Writing",
+      "Study"
+    ],
+    "note": "Short replies and simple everyday text."
+  },
+  {
+    "tag": "qwen2.5:0.5b",
+    "name": "Qwen 2.5 0.5B",
+    "quant": "Q4_K_M",
+    "manifest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+    "download_bytes": 397820829,
+    "weight_bytes": 397807936,
+    "tasks": [
+      "Everyday",
+      "Writing",
+      "Study",
+      "Planning"
+    ],
+    "note": "Compact general-purpose text tasks."
+  },
+  {
+    "tag": "qwen2.5-coder:1.5b",
+    "name": "Qwen 2.5 Coder 1.5B",
+    "quant": "Q4_K_M",
+    "manifest": "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668",
+    "download_bytes": 986061602,
+    "weight_bytes": 986048576,
+    "tasks": [
+      "Coding",
+      "Instruction following"
+    ],
+    "note": "Code completion and small programming tasks."
+  },
+  {
+    "tag": "gemma3:1b",
+    "name": "Gemma 3 1B",
+    "quant": "Q4_K_M",
+    "manifest": "97558784bdc9175075a72655bf360b15da17df6b3b9e5182af9f8c0c8e58ba7c",
+    "download_bytes": 806067267,
+    "weight_bytes": 806058400,
+    "tasks": [
+      "Writing",
+      "Research",
+      "Reasoning",
+      "Everyday",
+      "Planning",
+      "Study"
+    ],
+    "note": "Drafting, summarising and explaining short passages."
+  },
+  {
+    "tag": "qwen3:4b",
+    "name": "Qwen3 4B",
+    "quant": "Q4_K_M",
+    "manifest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7",
+    "download_bytes": 2497293444,
+    "weight_bytes": 2497280480,
+    "tasks": [
+      "Reasoning",
+      "Mathematics",
+      "Analysis",
+      "Coding"
+    ],
+    "note": "Reasoning and general text, with model-dependent thinking options."
+  },
+  {
+    "tag": "qwen3:8b",
+    "name": "Qwen3 8B",
+    "quant": "Q4_K_M",
+    "manifest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+    "download_bytes": 5225387677,
+    "weight_bytes": 5225374496,
+    "tasks": [
+      "Reasoning",
+      "Mathematics",
+      "Analysis",
+      "Coding"
+    ],
+    "note": "Multi-step reasoning and coding."
+  },
+  {
+    "tag": "qwen2.5:3b",
+    "name": "Qwen 2.5 3B",
+    "quant": "Q4_K_M",
+    "manifest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+    "download_bytes": 1929911945,
+    "weight_bytes": 1929903008,
+    "tasks": [
+      "Everyday",
+      "Writing",
+      "Study",
+      "Planning"
+    ],
+    "note": "General text and structured instructions."
+  },
+  {
+    "tag": "qwen2.5-coder:7b",
+    "name": "Qwen 2.5 Coder 7B",
+    "quant": "Q4_K_M",
+    "manifest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+    "download_bytes": 4683087074,
+    "weight_bytes": 4683074048,
+    "tasks": [
+      "Coding",
+      "Instruction following"
+    ],
+    "note": "A larger code-focused variant."
+  },
+  {
+    "tag": "llama3.2:1b",
+    "name": "Llama 3.2 1B",
+    "quant": "Q8_0",
+    "manifest": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+    "download_bytes": 1321097844,
+    "weight_bytes": 1321082688,
+    "tasks": [
+      "Everyday",
+      "Planning",
+      "Study"
+    ],
+    "note": "Compact multilingual text tasks."
+  },
+  {
+    "tag": "llama3.2:3b",
+    "name": "Llama 3.2 3B",
+    "quant": "Q4_K_M",
+    "manifest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+    "download_bytes": 2019392628,
+    "weight_bytes": 2019377376,
+    "tasks": [
+      "Everyday",
+      "Study",
+      "Writing",
+      "Planning"
+    ],
+    "note": "Writing, rewriting and everyday assistance."
+  },
+  {
+    "tag": "gemma3:4b",
+    "name": "Gemma 3 4B",
+    "quant": "Q4_K_M",
+    "manifest": "68ceab7e468a31c988b44d5a4984a0e21f58c4f7158c6ce29c1804babac38df7",
+    "download_bytes": 3350272259,
+    "weight_bytes": 2499012288,
+    "tasks": [
+      "Writing",
+      "Research",
+      "Reasoning",
+      "Instruction following"
+    ],
+    "note": "Summaries and instruction following."
+  },
+  {
+    "tag": "gemma3:12b",
+    "name": "Gemma 3 12B",
+    "quant": "Q4_K_M",
+    "manifest": "b92b218582c521ba287f38f1d6057dcd3c6cbff036f13cac97b5d861f5e58ec3",
+    "download_bytes": 8164039587,
+    "weight_bytes": 7309830496,
+    "tasks": [
+      "Writing",
+      "Research",
+      "Reasoning",
+      "Analysis"
+    ],
+    "note": "Complex source-based writing and analysis."
+  },
+  {
+    "tag": "deepseek-r1:8b",
+    "name": "DeepSeek R1 8B",
+    "quant": "Q4_K_M",
+    "manifest": "6995872bfe4c521a67b32da386cd21d5c6e819b6e0d62f79f64ec83be99f5763",
+    "download_bytes": 5225375560,
+    "weight_bytes": 5225373760,
+    "tasks": [
+      "Reasoning",
+      "Mathematics",
+      "Coding"
+    ],
+    "note": "Reasoning tasks that may require longer output."
+  },
+  {
+    "tag": "mistral:7b",
+    "name": "Mistral 7B",
+    "quant": "Q4_K_M",
+    "manifest": "6577803aa9a036369e481d648a2baebb381ebc6e897f2bb9a766a2aa7bfbc1cf",
+    "download_bytes": 4372823897,
+    "weight_bytes": 4372811712,
+    "tasks": [
+      "Writing",
+      "Everyday",
+      "Research",
+      "Instruction following"
+    ],
+    "note": "General language and instruction tasks."
+  },
+  {
+    "tag": "phi4:14b",
+    "name": "Phi 4 14B",
+    "quant": "Q4_K_M",
+    "manifest": "ac896e5b8b34a1f4efa7b14d7520725140d5512484457fab45d2a4ea14c69dba",
+    "download_bytes": 9053115905,
+    "weight_bytes": 9053114464,
+    "tasks": [
+      "Mathematics",
+      "Reasoning",
+      "Analysis"
+    ],
+    "note": "Maths, logic and analytical questions."
+  },
+  {
+    "tag": "smollm2:1.7b",
+    "name": "SmolLM2 1.7B",
+    "quant": "Q8_0",
+    "manifest": "cef4a1e09247f018ca0c482ad4c2ce1474aba5e87f245dacf97f07948d05d8b4",
+    "download_bytes": 1820427974,
+    "weight_bytes": 1820414656,
+    "tasks": [
+      "Everyday",
+      "Writing",
+      "Study"
+    ],
+    "note": "A larger variant for writing and everyday tasks."
+  }
+]

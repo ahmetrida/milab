@@ -28,18 +28,22 @@ def default_history_path() -> Path:
     return base / "LocalInferenceLab" / "history.sqlite3"
 
 
+def ensure_database(path: Path) -> None:
+    """Create a private regular file without following existing links."""
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        if not stat.S_ISREG(path.lstat().st_mode):
+            raise ValueError("History database must be a regular file")
+    else:
+        os.close(descriptor)
+
+
 class History:
     def __init__(self, path: Path):
         self.path = path
-        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        # Create a new database with owner-only permissions where the OS supports them.
-        try:
-            descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        except FileExistsError:
-            if not stat.S_ISREG(path.lstat().st_mode):
-                raise ValueError("History database must be a regular file")
-        else:
-            os.close(descriptor)
+        ensure_database(path)
         with self._connect(write=True) as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version == 0:
@@ -75,12 +79,42 @@ class History:
             ("The workspace or runner stopped reporting progress. Saved trials remain available.", time.time() - STALE_SECONDS),
         )
 
-    def start(self, report: dict) -> str:
-        run_id = uuid4().hex
+    @property
+    def download_path(self) -> Path:
+        return self.path.with_name(self.path.name + ".downloads.sqlite3")
+
+    @contextmanager
+    def initialise_downloads(self):
+        with self._connect(write=True):
+            ensure_database(self.download_path)
+            yield
+
+    @contextmanager
+    def reservation(self):
+        """Serialise both job types on the existing per-profile SQLite writer.
+
+        Always take history before the download database. Only the job's own
+        database gains a row, so a crash cannot leave a second lock to clear.
+        """
         with self._connect(write=True) as db:
             self._recover(db)
             if db.execute("SELECT 1 FROM runs WHERE status = 'running'").fetchone():
                 raise RuntimeError("Another experiment is active in this history database")
+            yield db
+
+    def start(self, report: dict) -> str:
+        run_id = uuid4().hex
+        with self.reservation() as db:
+            if self.download_path.exists() or self.download_path.is_symlink():
+                ensure_database(self.download_path)
+                # A CLI-only profile does not need a new downloads database.
+                with closing(sqlite3.connect(self.download_path, timeout=5)) as transfers:
+                    active = transfers.execute(
+                        "SELECT 1 FROM downloads WHERE state='running' AND heartbeat >= ?",
+                        (time.time() - STALE_SECONDS,),
+                    ).fetchone()
+                    if active:
+                        raise RuntimeError("Wait for the model download to finish before benchmarking.")
             db.execute(
                 "INSERT INTO runs(id, created_at, status, heartbeat, report) VALUES (?, ?, 'running', ?, ?)",
                 (run_id, report["created_at"], time.time(), json.dumps(report, allow_nan=False)),
@@ -109,9 +143,15 @@ class History:
                 raise RuntimeError("Experiment no longer owns its history lease")
 
     def finish(self, run_id: str, status: str, error: str | None) -> tuple[str, str | None]:
+        if status not in ("complete", "failed", "cancelled", "interrupted"):
+            raise ValueError("Invalid final experiment status")
         with self._connect(write=True) as db:
-            row = db.execute("SELECT status, cancel_requested FROM runs WHERE id = ?", (run_id,)).fetchone()
-            if row is None or row[0] != "running":
+            row = db.execute("SELECT status, cancel_requested, error FROM runs WHERE id = ?", (run_id,)).fetchone()
+            if row is None:
+                raise RuntimeError("Experiment no longer owns its history lease")
+            if row[0] != "running":
+                if row[0] == status or (status == "complete" and row[0] == "cancelled" and row[1]):
+                    return row[0], row[2]
                 raise RuntimeError("Experiment no longer owns its history lease")
             if status == "complete" and row[1]:
                 status, error = "cancelled", "Experiment cancelled."
@@ -199,6 +239,33 @@ class History:
             {"run_id": run_id, "created_at": created_at, "status": status, "model": json.loads(report)["model"]}
             for run_id, created_at, status, report in rows
         ]
+
+    def page(self, query: str, offset: int, limit: int = 30) -> dict:
+        """Page through local metadata without reading prompts or loading every trial."""
+        if (not isinstance(query, str) or len(query) > 128 or not query.isprintable()
+                or type(offset) is not int or not 0 <= offset < 2**31 or not 1 <= limit <= 100):
+            raise ValueError("Use a shorter history search or return to the first page.")
+        where = """WHERE ? = '' OR instr(replace(lower(
+                id || ' ' || created_at || ' ' || status || ' ' ||
+                coalesce(json_extract(report, '$.model'), '') || ' ' ||
+                coalesce(json_extract(report, '$.preset'), 'custom prompts')
+            ), ' ', '-'), ?) > 0"""
+        term = query.strip().lower().replace(" ", "-")
+        # Match both human-readable preset names and their stored identifiers.
+        with self._connect(write=True) as db:
+            self._recover(db)
+            count = db.execute("SELECT COUNT(*) FROM runs " + where, (term, term)).fetchone()[0]
+            rows = db.execute(
+                "SELECT id, created_at, status, report FROM runs " + where
+                + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?", (term, term, limit, offset),
+            ).fetchall()
+        result = []
+        for key, created, status, data in rows:
+            report = json.loads(data)
+            result.append({"run_id": key, "created_at": created, "status": status,
+                           "model": report.get("model"), "preset": report.get("preset"),
+                           "prompt_count": report.get("prompt_count"), "repeats": report.get("repeats")})
+        return {"items": result, "offset": offset, "limit": limit, "total": count}
 
     def get(self, run_id: str) -> dict:
         with self._connect(write=True) as db:

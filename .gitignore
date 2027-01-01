@@ -230,3 +230,11 @@ __marimo__/
 *.gguf
 *.safetensors
 .lilab-*
+
+# Native desktop builds and private worker bundles
+/apps/desktop/node_modules/
+/apps/desktop/src-tauri/target/
+/apps/desktop/src-tauri/gen/
+/apps/desktop/src-tauri/resources/worker/
+/apps/desktop/test-results/
+/apps/desktop/playwright-report/
