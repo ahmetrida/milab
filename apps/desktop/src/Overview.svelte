@@ -8,6 +8,7 @@
     ChevronRight,
     ChevronUp,
     Monitor,
+    Gpu,
     MemoryStick,
     Cpu,
     X
@@ -33,11 +34,22 @@
   import { labFor, modelSize, optionsFor, fits } from './models'
   import Landscape from './Landscape.svelte'
   import Origami from './Origami.svelte'
+  import TransferStatus from './TransferStatus.svelte'
+  import { staleHint } from './readings'
   let hardware = $derived(ui.device)
+  let graphics = $derived(
+    !hardware?.gpus.length
+      ? 'Unverified'
+      : hardware.gpus.length === 1
+        ? hardware.gpus[0].name
+        : hardware.gpus.length + ' NVIDIA devices'
+  )
   let previous = $derived(ui.activity.run)
   let transfer = $derived(ui.activity.download)
   let candidates = $derived(optionsFor(ui.task))
   let candidate = $derived(candidates[0])
+  let usable = $derived(ui.inventory.filter((m) => m.digest && !m.problem).length)
+  let canTest = $derived(usable > 0 && !ui.readingsStale)
   let panel: HTMLElement
   let os = $derived(primaryOS())
   const collection = [0, 2, 3]
@@ -77,7 +89,7 @@
       </div>
     </section>
   {/if}
-  {#if !ui.jobs && transfer && (transfer.state === 'interrupted' || transfer.state === 'stopped') && ui.dismissedTransfer !== transfer.id}
+  {#if !ui.jobs && transfer && ['interrupted', 'stopped', 'failed'].includes(transfer.state) && ui.dismissedTransfer !== transfer.id}
     <section class="card group recovery">
       <div class="split">
         <h2>Check the last model transfer</h2>
@@ -89,10 +101,8 @@
           <X size={18} />
         </button>
       </div>
-      <p>
-        {transfer.model} · {transfer.error ||
-          'Ollama may have kept some layers. Check installed models before retrying.'}
-      </p>
+      <p>{transfer.model} · {transfer.stage} · {bytes(transfer.completed)} observed</p>
+      <TransferStatus {transfer} />
       <div>
         <button class="secondary" onclick={() => browse(-1, transfer!.model)}>
           Open Model Library<ArrowRight size={17} />
@@ -151,17 +161,23 @@
         </div>
         <div>
           {#if ui.online}
-            <h2>{ui.inventory.length ? 'Test a model' : 'Find your first model'}</h2>
-            <p>
-              {ui.inventory.length
-                ? ui.inventory.length +
-                  ' local ' +
-                  (ui.inventory.length === 1 ? 'model is' : 'models are') +
-                  ' available. Start with a short benchmark.'
-                : 'Ollama is connected. Choose a model to start testing on this device.'}
-            </p>
-            <button class="primary" onclick={() => go(ui.inventory.length ? 'lab' : 'library')}>
-              {ui.inventory.length ? 'Open Benchmark Lab' : 'Explore models'}<ArrowRight size={18} />
+            {#if canTest}
+              <h2>Test a model</h2>
+              <p>
+                {usable} local {usable === 1 ? 'model is' : 'models are'} available. Start with a short benchmark.
+              </p>
+            {:else if ui.readingsStale}
+              <h2>Check installed models</h2>
+              <p>Open the Model Library to refresh model availability and hardware fit.</p>
+            {:else if ui.inventory.length}
+              <h2>Check installed models</h2>
+              <p>None of the installed models can be selected. Check the details in Model Library.</p>
+            {:else}
+              <h2>Find your first model</h2>
+              <p>Ollama is connected. Choose a model to start testing on this device.</p>
+            {/if}
+            <button class="primary" onclick={() => go(canTest ? 'lab' : 'library')}>
+              {canTest ? 'Open Benchmark Lab' : 'Explore models'}<ArrowRight size={18} />
             </button>
           {:else}
             <h2>Set up local AI</h2>
@@ -221,6 +237,9 @@
                   All {candidates.length} matches
                 </button>{/if}
             </div>
+          {:else if ui.readingsStale}
+            <p>{staleHint}</p>
+            <button class="link" onclick={() => openDialog('device')}>Check device</button>
           {:else}
             <p>
               No starting model has enough evidence for this task. Review the available variants in the
@@ -251,11 +270,22 @@
           </strong>
         </div>
         <div>
+          <Gpu /><span>Graphics</span><strong title={graphics}>{graphics}</strong>
+        </div>
+        <div>
           <MemoryStick /><span>Memory</span><button class="link" onclick={() => openDialog('device')}>
-            {bytes(hardware?.ram_total)}<ChevronRight size={15} />
+            <span>
+              {bytes(hardware?.ram_total)}
+              {#if !ui.readingsStale && hardware?.ram_available != null}
+                <small>{bytes(hardware.ram_available)} available</small>
+              {/if}
+            </span><ChevronRight size={15} />
           </button>
         </div>
       </div>
+      {#if hardware}
+        <small>{ui.readingsStale ? 'Readings out of date' : 'Checked ' + when(hardware.observed_at)}</small>
+      {/if}
     </section>
   </div>
   {#if ui.records.length}
@@ -511,6 +541,10 @@
   .specs :global(svg) {
     width: 20px;
   }
+  .specs > div > span,
+  .specs :global(svg) {
+    flex-shrink: 0;
+  }
   .specs strong,
   .specs .link {
     margin-left: auto;
@@ -521,13 +555,23 @@
   .specs strong {
     color: var(--ink);
     line-height: 1.4;
-    white-space: nowrap;
+    text-align: right;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
   }
   .specs .link {
     gap: 2px;
     margin-right: -5px;
+    text-align: right;
+  }
+  .specs .link small {
+    display: block;
+    color: var(--muted);
+    font-weight: 450;
+    line-height: 1.4;
   }
   .specs .link :global(svg) {
     width: 15px;

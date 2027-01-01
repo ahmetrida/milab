@@ -27,6 +27,7 @@ class JobCoordinationTests(unittest.TestCase):
             raise RunCancelled("Stopped")
 
         for name, value in (("model_disk_free", {"return_value": None}),
+                            ("request", {"return_value": {"models": []}}),
                             ("verify_manifest", {}), ("pull_model", {"side_effect": hold})):
             replacement = patch("localinferencelab.downloads." + name, **value)
             replacement.start()

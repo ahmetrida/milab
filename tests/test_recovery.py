@@ -20,7 +20,7 @@ from localinferencelab.presets import PRESETS
 
 SAMPLE = dict(elapsed_ns=10, output_tokens=1, prompt_tokens=4, prompt_eval_ns=4, generation_ns=6,
               has_answer=True, done_reason="stop", response="private answer")
-METADATA = [{"models": [{"name": "fixture:local"}]}, {"version": "1.0.0"}]
+METADATA = [{"models": [{"name": "fixture:demo"}]}, {"version": "1.0.0"}]
 
 
 def crash_during_request(path):
@@ -33,14 +33,14 @@ def crash_during_request(path):
     with (patch("localinferencelab.core.request", side_effect=METADATA),
           patch("localinferencelab.core.available_ram_bytes", return_value=None),
           patch("localinferencelab.core.generate", side_effect=generate) as send):
-        run("fixture:local", ["private prompt"], "hash", 3, 32, history=History(path))
+        run("fixture:demo", ["private prompt"], "hash", 3, 32, history=History(path))
 
 
 class RecoveryTests(unittest.TestCase):
     def setUp(self):
         folder = self.enterContext(TemporaryDirectory())
         self.store = History(Path(folder) / "history.sqlite3")
-        self.base = dict(created_at=utc_now(), model="fixture:local", prompt_count=1, repeats=3,
+        self.base = dict(created_at=utc_now(), model="fixture:demo", prompt_count=1, repeats=3,
                          engine="ollama", model_identity="unavailable")
         self.transfer = Downloads(self.store.path)
         self.addCleanup(self.transfer.close)
@@ -101,7 +101,7 @@ class RecoveryTests(unittest.TestCase):
             return SAMPLE.copy()
 
         with patch("localinferencelab.core.generate", side_effect=finish_warmup) as generate:
-            row = run("fixture:local", ["prompt"], "hash", 3, 32, history=self.store, cancel=stop)
+            row = run("fixture:demo", ["prompt"], "hash", 3, 32, history=self.store, cancel=stop)
         self.assertEqual(row["status"], "cancelled")
         self.assertEqual(len(row["samples"]), 1)
         self.assertEqual(row["execution"]["attempted"], 0)
@@ -115,7 +115,7 @@ class RecoveryTests(unittest.TestCase):
             db.execute("CREATE TRIGGER reject_third BEFORE INSERT ON trials WHEN NEW.sequence=3 "
                        "BEGIN SELECT RAISE(ABORT, 'fixture private disk error'); END")
         with patch("localinferencelab.core.generate", side_effect=lambda *a, **k: SAMPLE.copy()) as generate:
-            row = run("fixture:local", ["prompt"], "hash", 3, 32, history=self.store, include_output=True)
+            row = run("fixture:demo", ["prompt"], "hash", 3, 32, history=self.store, include_output=True)
         self.assertEqual(generate.call_count, 3)
         self.assertEqual(row["status"], "interrupted")
         self.assertEqual(row["execution"]["completed"], 1)
@@ -155,7 +155,7 @@ class RecoveryTests(unittest.TestCase):
 
         with patch("localinferencelab.core.generate", side_effect=lambda *a, **k: SAMPLE.copy()) as generate:
             with patch.object(app.history, "_connect", bounded):
-                key = app.jobs.start(model="fixture:local", prompts=["prompt"], prompt_hash="hash",
+                key = app.jobs.start(model="fixture:demo", prompts=["prompt"], prompt_hash="hash",
                                      repeats=3, output_tokens=32, preset=None)
                 app.jobs._thread.join(10)
                 self.assertIsNone(app.jobs.owned())
@@ -190,7 +190,7 @@ class RecoveryTests(unittest.TestCase):
         app = self.app()
         with (patch("localinferencelab.jobs.run", side_effect=OSError("private")),
               patch.object(app.history, "finish", side_effect=sqlite3.OperationalError("private"))):
-            key = app.jobs.start(model="fixture:local", prompts=["prompt"], prompt_hash="hash",
+            key = app.jobs.start(model="fixture:demo", prompts=["prompt"], prompt_hash="hash",
                                  repeats=1, output_tokens=32, preset=None)
             app.jobs._thread.join(10)
             self.assertTrue(app.jobs.state(key)["storage_pending"])
@@ -304,12 +304,14 @@ class RecoveryTests(unittest.TestCase):
         entered, release = Event(), Event()
 
         def wait(*_args, **_kwargs):
+            if not pull.called:
+                return {"models": []}
             entered.set()
             release.wait(5)
             return {"models": [{"name": self.model.tag, "digest": self.model.manifest}]}
 
         with (patch("localinferencelab.downloads.verify_manifest"),
-              patch("localinferencelab.downloads.pull_model"),
+              patch("localinferencelab.downloads.pull_model") as pull,
               patch("localinferencelab.downloads.request", side_effect=wait)):
             key = self.transfer.start(self.model)
             try:

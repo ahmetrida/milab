@@ -8,6 +8,8 @@ import threading
 import time
 from contextlib import contextmanager
 
+from .hardware import allocation_bytes
+
 OLLAMA_HOST = "127.0.0.1"
 OLLAMA_PORT = 11434
 DEFAULT_REQUEST_TIMEOUT = 300
@@ -117,6 +119,15 @@ def is_local_tag(name: str) -> bool:
         and re.fullmatch(rf"{segment}(?:/{segment}){{0,2}}(?::{segment})?", name)
         and not re.search(r"(^|[:/._-])cloud([:/._-]|$)", name, re.IGNORECASE)
     )
+
+
+def tag_problem(name: str) -> str | None:
+    # Ollama 0.40.26 lists this literal tag but resolves it as a routing
+    # suffix during inference. Its :latest sibling can be a different model.
+    if name.lower().endswith(":local"):
+        return ("Ollama can resolve :local to :latest. Choose an explicit installed tag "
+                "whose identity can be checked.")
+    return None
 
 
 def local_capabilities(name: str, details: dict, *, context: int | None, think: bool | None) -> dict:
@@ -300,23 +311,21 @@ def is_resident(result: dict, model: str, digest: str | None) -> bool:
 def runtime_observation(result: dict, model: str, digest: str | None) -> dict | None:
     """Parse Ollama's resident allocation snapshot without guessing actual placement."""
     entries = result.get("models")
-    if not isinstance(entries, list):
+    if not isinstance(entries, list) or not isinstance(digest, str) or not digest.strip():
         return None
-    for entry in entries:
-        if not isinstance(entry, dict) or entry.get("name", entry.get("model")) != model:
-            continue
-        if digest is not None and entry.get("digest") != digest:
-            return None
-
-        def nonnegative(field: str) -> int | None:
-            value = entry.get(field)
-            return value if type(value) is int and 0 <= value < 2**63 else None
-
-        allocation = nonnegative("size_vram")
-        context = nonnegative("context_length") or None
-        return {
-            "source": "ollama_ps_after_trials", "context_length": context,
-            "resident_bytes": nonnegative("size"), "vram_bytes": allocation,
-            "vram_reported": allocation > 0 if allocation is not None else None,
-        }
-    return None
+    matches = [entry for entry in entries if isinstance(entry, dict)
+               and model in (entry.get("name"), entry.get("model"))]
+    if len(matches) != 1:
+        return None
+    entry = matches[0]
+    if (entry.get("name", model) != model or entry.get("model", model) != model
+            or entry.get("digest") != digest):
+        return None
+    size, allocation = allocation_bytes(entry.get("size"), entry.get("size_vram"))
+    context = entry.get("context_length")
+    return {
+        "source": "ollama_ps_after_trials",
+        "context_length": context if type(context) is int and 0 < context < 2**53 else None,
+        "resident_bytes": size, "vram_bytes": allocation,
+        "vram_reported": allocation > 0 if allocation is not None else None,
+    }

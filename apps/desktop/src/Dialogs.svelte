@@ -27,6 +27,7 @@
   import { documents } from './documents'
   import { guides } from './guides'
   import { fits } from './models'
+  import { graphicsNote, staleHint } from './readings'
   import { external, refresh, discard, start, download, cancel } from './runtime'
   import Finder from './Finder.svelte'
   import Setup from './Setup.svelte'
@@ -198,30 +199,48 @@
               <p class="small">Checked {when(d.observed_at)}</p>
             </div>
           </div>
+          {#if ui.readingsStale}<p class="callout warn" role="status">{staleHint}</p>{/if}
           <dl class="facts">
             <dt>Processor</dt>
             <dd>{d.cpu || 'Unavailable'}</dd>
             <dt>System memory</dt>
             <dd>{bytes(d.ram_total)}</dd>
             <dt>Available memory</dt>
-            <dd>{bytes(d.ram_available)}</dd>
+            <dd>{ui.readingsStale ? 'Refresh to check' : bytes(d.ram_available)}</dd>
+            {#if d.group_memory}
+              <dt>Meridian’s Linux memory group</dt>
+              <dd>
+                {ui.readingsStale
+                  ? 'Refresh to check'
+                  : bytes(d.group_memory.usage) + ' used of ' + bytes(d.group_memory.limit)}
+              </dd>
+            {/if}
             <dt>Model drive, estimated free</dt>
-            <dd>{bytes(d.disk_free)}</dd>
+            <dd>{ui.readingsStale ? 'Refresh to check' : bytes(d.disk_free)}</dd>
             {#each d.gpus as gpu}<dt>{gpu.name}</dt>
-              <dd>{bytes(gpu.free)} free of {bytes(gpu.total)}</dd>
+              <dd>
+                {ui.readingsStale ? 'Refresh to check' : bytes(gpu.free) + ' free of ' + bytes(gpu.total)}
+              </dd>
             {:else}<dt>Dedicated NVIDIA memory</dt>
               <dd>Unverified</dd>{/each}
           </dl>
-          <p class="small">
-            System readings reflect this moment. GPU information depends on a supported NVIDIA tool. Missing
-            readings can mean an unavailable driver or an unsupported device. The model path can differ from
-            the service’s storage location.
-          </p>
+          {#if !ui.readingsStale}
+            {#if d.ram_available == null}<p class="small">
+                Available memory could not be confirmed. Check your system monitor before testing.
+              </p>{/if}
+            {#if d.group_memory}<p class="small">
+                Group usage includes cached files. Ollama can run under a different memory limit.
+              </p>{/if}
+            <p class="small">{graphicsNote(d.gpu_status)}</p>
+            <p class="small">
+              The model drive estimate uses Meridian’s local settings. Ollama can store models elsewhere.
+            </p>
+          {/if}
           <div class="actions">
             <button class="link" onclick={() => lesson(2)}>How memory works</button><button
               class="primary"
               onclick={refresh}
-              disabled={busy}
+              disabled={busy || ui.checkingModels || !!ui.jobs}
             >
               {busy ? 'Refreshing…' : 'Refresh readings'}
             </button>
@@ -229,9 +248,10 @@
         {:else if ui.modal === 'fit' && model}
           <div class="split">
             <h3>{model.name}</h3>
-            <span class={'pill ' + fits(model).tone}>{model.fit}</span>
+            <span class={'pill ' + fits(model).tone}>{fits(model).label}</span>
           </div>
-          <p>{model.reason}</p>
+          <p>{fits(model).hint}</p>
+          {#if ui.device}<small>Checked {when(ui.device.observed_at)}</small>{/if}
           {#if model.estimate}<p class="pad">
               The short-context estimate of {bytes(model.estimate)} includes model weights and a provisional 384
               MiB runtime allowance. Longer contexts can need more memory.
@@ -242,38 +262,52 @@
           </p>
           <div class="actions">
             <button class="link" onclick={() => lesson(2)}>Learn about memory</button><button
-              class="primary"
-              onclick={dismiss}
+              class="secondary"
+              onclick={refresh}
+              disabled={busy || ui.checkingModels || !!ui.jobs}
             >
-              Done
+              {busy ? 'Refreshing…' : 'Refresh readings'}
             </button>
+            <button class="primary" onclick={dismiss}> Done </button>
           </div>
+        {:else if ui.modal === 'fit'}
+          <p role="status">
+            This model is no longer listed. Refresh the Model Library to check what is available.
+          </p>
+          <div class="actions"><button class="primary" onclick={dismiss}>Done</button></div>
         {:else if ui.modal === 'download' && model}
           <div class="split">
             <h3>{model.name}</h3>
             <span class="pill">{bytes(model.size)}</span>
           </div>
           <p>
-            Meridian will check the registry manifest, then ask Ollama to download this variant. Confirm you
-            accept its licence and the storage and network usage.
+            Meridian checks the registry and installed models before asking Ollama to download this variant.
+            Confirm you accept its licence and the storage and network usage.
+          </p>
+          <p class="small">
+            If another app is downloading this model, wait for it to finish and refresh the library.
           </p>
           <dl class="facts">
             <dt>Source</dt>
             <dd>registry.ollama.ai</dd>
             <dt>Variant</dt>
             <dd>{model.tag}</dd>
+            <dt>Destination</dt>
+            <dd>Ollama’s configured model storage</dd>
             <dt>Free space estimate</dt>
-            <dd>{bytes(ui.device?.disk_free)}</dd>
+            <dd>{ui.readingsStale ? 'Refresh to check' : bytes(ui.device?.disk_free)}</dd>
           </dl>
           <details><summary>Expected SHA-256</summary><code>{model.manifest}</code></details>
           <button class="link left" onclick={() => external({ site: 'model', tag: ui.parameter })}>
             Model source and terms<ArrowUpRight size={16} />
           </button>
-          {#if model.fit === 'Not Recommended'}<p class="callout warn">{model.reason}</p>{/if}
+          {#if ui.readingsStale || model.fit === 'Not Recommended'}<p class="callout warn">
+              {fits(model).hint}
+            </p>{/if}
           <div class="actions">
             <button class="quiet" disabled={busy} onclick={dismiss}>Cancel</button><button
               class="primary"
-              disabled={busy || !!ui.jobs}
+              disabled={busy || !!ui.jobs || ui.checkingModels || ui.checkingActivity}
               onclick={() => download(ui.parameter)}
             >
               <Download size={17} />Download {bytes(model.size)}

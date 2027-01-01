@@ -2,7 +2,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from localinferencelab.catalogue import MODELS
-from localinferencelab.core import run
+from localinferencelab.core import models, run
 from localinferencelab.library import catalogue, describe_models
 from localinferencelab.ollama import installed_models, local_capabilities
 from localinferencelab.presets import PRESETS
@@ -43,6 +43,24 @@ class LibraryTests(TestCase):
                         {"capabilities": ["completion"], "remote_host": "external"}):
             with self.assertRaises(ValueError):
                 local_capabilities("alias", details, context=2048, think=None)
+
+    @patch("localinferencelab.core.request")
+    def test_literal_local_suffix_can_never_dispatch_to_latest(self, request):
+        name = "studio/example"
+        tags = [name + suffix for suffix in (":local", ":LOCAL", ":LoCal", ":latest", ":local-1", ":135m-local")]
+        entries = [{"name": tag, "digest": "a" * 64} for tag in tags]
+        request.return_value = {"models": entries}
+        self.assertEqual(models(), tags[3:])
+        rows = describe_models(installed_models(request.return_value), MACHINE)
+        problems = {row["tag"]: row["problem"] for row in rows if row["local"]}
+        self.assertEqual(set(problems), set(tags))
+        request.reset_mock()
+        for tag in tags[:3]:
+            self.assertIn(":latest", problems[tag])
+            with self.assertRaisesRegex(ValueError, ":latest"):
+                run(tag, ["a prompt"], "hash", 1, 16)
+        request.assert_not_called()
+        self.assertTrue(all(not problems[tag] for tag in tags[3:]))
 
     def test_unsupported_thinking_and_context_are_blocked(self):
         details = {"capabilities": ["completion"], "model_info": {"llama.context_length": 8192}}

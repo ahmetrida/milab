@@ -95,6 +95,15 @@ def available_ram_bytes() -> int | None:
     return host_memory()[1]
 
 
+def _checked_memory(total: int | None, available: int | None) -> tuple[int | None, int | None]:
+    # Do not let a broken reading look like either a confirmed shortage or ample RAM.
+    if total is not None and not 0 < total < 2**53:
+        return None, None
+    if available is not None and (not 0 <= available < 2**53 or (total is not None and available > total)):
+        return total, None
+    return total, available
+
+
 def host_memory() -> tuple[int | None, int | None]:
     """Return total and currently available physical bytes when the platform exposes them."""
     try:
@@ -115,15 +124,21 @@ def host_memory() -> tuple[int | None, int | None]:
             status = MemoryStatus()
             status.length = ctypes.sizeof(status)
             if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
-                return status.total_physical, status.available_physical
+                return _checked_memory(status.total_physical, status.available_physical)
         elif sys.platform.startswith("linux"):
             with Path("/proc/meminfo").open(encoding="ascii") as file:
                 stats = {}
                 for line in file:
                     field, _, value = line.partition(":")
-                    if field in {"MemTotal", "MemAvailable"}:
-                        stats[field] = int(value.split()[0]) * 1024
-                return stats.get("MemTotal"), stats.get("MemAvailable")
+                    if field not in {"MemTotal", "MemAvailable"}:
+                        continue
+                    parts = value.split()
+                    if (field in stats or len(parts) != 2 or parts[1] != "kB"
+                            or len(parts[0]) > 13 or not parts[0].isdecimal()):
+                        stats[field] = None
+                    else:
+                        stats[field] = int(parts[0]) * 1024
+                return _checked_memory(stats.get("MemTotal"), stats.get("MemAvailable"))
         elif sys.platform == "darwin":
             from subprocess import SubprocessError, check_output
 
@@ -131,7 +146,7 @@ def host_memory() -> tuple[int | None, int | None]:
                 total = int(check_output(("/usr/sbin/sysctl", "-n", "hw.memsize"), timeout=2))
             except SubprocessError:
                 return None, None
-            return total, None
+            return _checked_memory(total, None)
     except (OSError, ValueError):
         pass
     return None, None

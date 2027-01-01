@@ -19,7 +19,7 @@ from .history import History, HistoryUnavailable, utc_now
 from .metrics import generation_rate, phase_rate, summarize
 from .ollama import (
     DEFAULT_REQUEST_TIMEOUT, RunCancelled, generate, installed_models, is_resident,
-    local_capabilities, request, runtime_observation,
+    local_capabilities, request, runtime_observation, tag_problem,
 )
 from .presets import evaluation_answers, exact_result
 from .preflight import (
@@ -42,7 +42,8 @@ def validate_timeout(seconds: float, maximum: int = MAX_ELAPSED_TIMEOUT) -> None
 
 
 def models(*, timeout: float = DEFAULT_REQUEST_TIMEOUT) -> list[str]:
-    return list(installed_models(request("/api/tags", timeout=timeout)))
+    entries = installed_models(request("/api/tags", timeout=timeout))
+    return [tag for tag in entries if not tag_problem(tag)]
 
 
 def load_prompts(path: Path) -> tuple[list[str], str]:
@@ -102,9 +103,12 @@ def run(
     think: bool | None = None,
 ) -> dict:
     validate_prompts(prompts, preset=preset, fingerprint=prompt_hash)
+    if problem := tag_problem(model):
+        raise ValueError(problem)
     if think is not None and (type(think) is not bool or expected_digest is None):
         raise ValueError("Changing thinking requires a reviewed local model.")
     memory = validate_settings(repeats, output_tokens, temperature, seed, context_length, request_timeout, run_timeout)
+    preflight_checked_at = utc_now()
 
     expected = evaluation_answers(preset, prompts, prompt_hash)
     options = {"temperature": temperature, "seed": seed, "num_predict": output_tokens}
@@ -144,6 +148,7 @@ def run(
         "output_token_limit": output_tokens,
         "generation_options": {**options, **controls},
         "preflight_available_ram_bytes": memory,
+        "preflight_checked_at": preflight_checked_at,
         "request_timeout_seconds": request_timeout,
         "run_timeout_seconds": run_timeout,
         "limits": [
@@ -279,12 +284,16 @@ def run(
             if observe_runtime:
                 try:
                     snapshot = request("/api/ps", timeout=min(3, budget()), cancel=stop)
-                    report["runtime_observation"] = runtime_observation(snapshot, model, digest)
+                    observed = runtime_observation(snapshot, model, digest)
+                    if observed is None:
+                        report["runtime_check"] = "unmatched"
+                    else:
+                        report["runtime_observation"] = {**observed, "observed_at": utc_now()}
                 except RunCancelled:
                     raise
                 except RuntimeError:
                     # An unsupported or unavailable snapshot does not discard measured trials.
-                    pass
+                    report["runtime_check"] = "unavailable"
     except (RunCancelled, KeyboardInterrupt):
         if history is None:
             raise

@@ -53,10 +53,11 @@ class WorkspaceFinderTests(TestCase):
         self.fail("Download did not reach " + desired)
 
     @patch("localinferencelab.workspace.models", return_value=[])
+    @patch("localinferencelab.downloads.request", return_value={"models": []})
     @patch("localinferencelab.downloads.model_disk_free", return_value=20 * GIB)
     @patch("localinferencelab.downloads.verify_manifest")
     @patch("localinferencelab.downloads.pull_model")
-    def test_finder_is_offline_until_confirmed_and_can_stop_waiting(self, pull, verify, _disk, _models):
+    def test_finder_is_offline_until_confirmed_and_can_stop_waiting(self, pull, verify, _disk, _tags, _models):
         from localinferencelab.workspace import create_app
 
         def outcome(_tag, *, cancel, progress, **_kw):
@@ -79,6 +80,18 @@ class WorkspaceFinderTests(TestCase):
                                     data={"model": "smollm2:135m", "csrf": token, "confirm": "yes"})
         self.assertEqual(verified_post.status_code, 303)
         self._await_state(client, verified_post.location, "running")
+        self.assertIn(b"Stop Waiting", client.get(verified_post.location, base_url=self.origin).data)
+        for observer in (client.application.test_client(), create_app(database).test_client()):
+            observed = observer.get(verified_post.location, base_url=self.origin)
+            self.assertIn(b"another session", observed.data)
+            self.assertNotIn(b"Stop Waiting", observed.data)
+            observer.get("/finder", base_url=self.origin)
+            with observer.session_transaction(base_url=self.origin) as session:
+                observer_token = session["csrf"]
+            response = observer.post(verified_post.location + "/cancel", base_url=self.origin, headers=header,
+                                     data={"csrf": observer_token})
+            self.assertEqual(response.status_code, 409)
+            self.assertFalse(self._await_state(client, verified_post.location, "running")["cancel_requested"])
         blocked = client.post("/lab", base_url=self.origin, headers=header,
                               data={"csrf": token, "model": "fixture", "preset": "quick-check-v1"})
         self.assertEqual(blocked.status_code, 422)

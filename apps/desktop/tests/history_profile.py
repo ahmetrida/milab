@@ -16,6 +16,10 @@ def exact_checks(store: History) -> list[str]:
     ids = []
     for cap in (128, 1):
         preset = "exact-check-v1"
+        snapshot = {"context_length": 4096, "vram_reported": False}
+        if cap == 128:
+            snapshot.update(source="ollama_ps_after_trials", resident_bytes=422000000,
+                            vram_bytes=0, observed_at=utc_now())
         key = store.start({
             "model": "fixture:local", "created_at": utc_now(), "prompt_count": 3, "repeats": 3,
             "preset": preset, "prompt_sha256": PRESETS[preset].workload()[1], "evaluation": "exact-answer-v1",
@@ -23,7 +27,7 @@ def exact_checks(store: History) -> list[str]:
             "platform": "fixture", "hardware": {"logical_cpus": 4, "machine": "fixture", "processor": "cpu"},
             "engine": "ollama", "engine_version": "0.1.0", "protocol_version": "ollama-stream-v1",
             "generation_options": {"temperature": 0, "seed": 0, "num_ctx": 4096, "num_predict": cap},
-            "runtime_observation": {"context_length": 4096, "vram_reported": False},
+            "runtime_observation": snapshot,
             "output_token_limit": cap, "load_policy": "warmup_and_repeat", "observation_version": OBSERVATION_VERSION,
         })
         for prompt in range(3):

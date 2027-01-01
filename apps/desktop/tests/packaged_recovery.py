@@ -16,13 +16,14 @@ from tempfile import TemporaryDirectory
 from threading import Event, Thread
 from time import monotonic, sleep
 
+from localinferencelab.library import catalogue
 from localinferencelab.ollama import OLLAMA_HOST, OLLAMA_PORT
 from localinferencelab.presets import PRESETS
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "worker"))
 from smoke import Session
 
-TAG = "fixture:local"
+TAG = "fixture:demo"
 DIGEST = "a" * 64
 EXACT = PRESETS["exact-check-v1"]
 ANSWERS = dict(zip(EXACT.prompts, EXACT.expected_answers, strict=True))
@@ -40,6 +41,7 @@ class IsolatedPeer(ThreadingHTTPServer):
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         super().server_bind()
         self.calls = []
+        self.models = [dict(name=TAG, digest=DIGEST)]
         self.hold = None
         self.waiting = Event()
         self.closed = Event()
@@ -59,7 +61,7 @@ class Fixture(BaseHTTPRequestHandler):
         if self.path == "/api/version":
             self.reply(version="1.0.0")
         elif self.path == "/api/tags":
-            self.reply(models=[dict(name=TAG, digest=DIGEST)])
+            self.reply(models=self.server.models)
         elif self.path == "/api/ps":
             self.reply(models=[])
         else:
@@ -69,7 +71,7 @@ class Fixture(BaseHTTPRequestHandler):
         peer = self.server
         peer.calls.append(self.path)
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        if body == {"model": TAG} and self.path == "/api/show":
+        if self.path == "/api/show" and body in ({"model": TAG}, {"model": "qwen3:4b"}):
             self.reply(capabilities=["completion", "thinking"])
         elif (self.path != "/api/generate" or body.get("model") != TAG
               or not body.get("stream") or body.get("prompt") not in ANSWERS):
@@ -127,12 +129,55 @@ def check_write_failure(peer, app, path):
     print("A failed history write recovered its status without repeating a model request.", flush=True)
 
 
+def check_inventory(peer, app):
+    """Reconcile a changing, synthetic Ollama list without generating or pulling."""
+    original = peer.models
+    tag = "qwen3:4b"
+    digest = catalogue()[tag]["manifest"]
+    plan = {**PLAN, "model": tag, "digest": digest}
+
+    def installed():
+        return [r for r in app.call("refresh")["models"] if r["local"]]
+
+    peer.models = [dict(name=tag, digest=digest), dict(name="remote:cloud"),
+                   dict(name="alias:latest", remote_host="private-host")]
+    model, = installed()
+    assert model["tag"] == tag and model["digest"] == digest
+    assert not model["downloadable"] and not model["problem"]
+    review = app.call("review", **plan)
+    assert review["model"] == tag and review["total"] == 12
+    peer.models = [dict(name=tag, digest="b" * 64)]
+    changed, = installed()
+    assert changed["changed"] and not changed["downloadable"] and not changed["tasks"]
+    for action, args, expected in (("start", {"review_id": review["review_id"]}, "expired or changed"),
+                                   ("review", plan, "missing or has changed")):
+        try:
+            app.call(action, **args)
+        except AssertionError as error:
+            assert expected in str(error), error
+        else:
+            raise AssertionError("A stale model approval was accepted.")
+    peer.models = [dict(name="renamed:demo", digest=digest)]
+    renamed, = installed()
+    assert renamed["tag"] == "renamed:demo" and renamed["external"]
+    peer.models = [dict(name="fixture:local", digest=digest), dict(name="fixture:latest", digest=DIGEST)]
+    aliases = {row["tag"]: row for row in installed()}
+    assert ":latest" in aliases["fixture:local"]["problem"] and not aliases["fixture:latest"]["problem"]
+    peer.models = []
+    assert not installed()
+    peer.models = original
+    assert installed()[0]["tag"] == TAG
+    assert set(peer.calls) == {"/api/version", "/api/tags", "/api/show"}
+    print("External model changes invalidated stale approvals without pulling or generating.", flush=True)
+
+
 def check(peer, profile):
     app = Session(profile)
     crash = False
     try:
         assert app.call("hello")["library"]["version"] is None and not peer.calls
         app.call("connect", terms=True, usage=True)
+        check_inventory(peer, app)
         first = start(app)
         assert app.wait_for(first)["saved"] == 12
         normal = app.call("detail", id=first)

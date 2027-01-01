@@ -16,6 +16,29 @@ STOPPED = ("Meridian stopped waiting for this download. Ollama may continue brie
            "Refresh installed models before retrying.")
 
 
+def check_space(model: Model) -> None:
+    available = model_disk_free()
+    if available is not None and available < model.download_bytes + 256 * MIB:
+        raise ValueError("The estimated model drive lacks space for this download and its working files.")
+
+
+def installed_variant(model: Model, cancel: Event) -> bool:
+    """Only absence permits a pull. A conflicting, ambiguous or unreadable tag must not be overwritten."""
+    data = request("/api/tags", timeout=5, cancel=cancel)
+    installed = installed_models(data)
+    names = {prefix + model.tag for prefix in ("", "library/", "registry.ollama.ai/library/", "ollama.com/library/")}
+    matches = [item["name"] for item in data["models"] if item["name"].lower() in names]
+    if not matches:
+        return False
+    entry = installed.get(model.tag, {})
+    digest = entry.get("digest")
+    if (matches != [model.tag] or not isinstance(digest, str)
+            or digest.removeprefix("sha256:") != model.manifest):
+        raise RuntimeError("The installed tag could not be matched to the reviewed variant. "
+                           "Refresh installed models and check the source before continuing.")
+    return True
+
+
 class Downloads:
     def __init__(self, database: Path):
         self.history = History(database)
@@ -60,9 +83,7 @@ class Downloads:
         return {**row, "awaiting_update": quiet}
 
     def start(self, model: Model) -> str:
-        available = model_disk_free()
-        if available is not None and available < model.download_bytes + 256 * MIB:
-            raise ValueError("The estimated model drive lacks space for this download and its working files.")
+        check_space(model)
         with self._lock:
             if self._active:
                 raise ValueError("A download is already active.")
@@ -87,16 +108,19 @@ class Downloads:
             return key
 
     def cancel(self, key: str) -> None:
-        with self._db() as db:
-            changed = db.execute("UPDATE downloads SET cancel_requested=1 WHERE id=? AND state='running'", (key,))
-        if changed.rowcount != 1:
-            raise ValueError("There is no active download with that ID.")
         with self._lock:
-            if self._active and self._active[0] == key:
-                self._active[1].set()
+            if not self._active or self._active[0] != key:
+                raise ValueError("This transfer has ended or belongs to a different session.")
+            with self._db() as db:
+                changed = db.execute("UPDATE downloads SET cancel_requested=1 WHERE id=? AND state='running'", (key,))
+            if changed.rowcount != 1:
+                raise ValueError("There is no active download with that ID.")
+            self._active[1].set()
 
-    def _finish(self, key: str, state: str, error: str | None) -> None:
+    def _finish(self, key: str, state: str, error: str | None, *, existing: bool = False) -> None:
         stages = {"complete": "Installed", "stopped": "Stopped Waiting", "failed": "Download Failed"}
+        if existing:
+            stages["complete"] = "Already Installed"
         with self._db() as db:
             row = db.execute("SELECT cancel_requested FROM downloads WHERE id=? AND state='running'",
                              (key,)).fetchone()
@@ -127,17 +151,20 @@ class Downloads:
                     cancel.set()
                     return
 
-        last = 0.0
+        last, last_stage, observed = 0.0, "", 0
 
         def progress(stage: str, completed: int):
-            nonlocal last
+            nonlocal last, last_stage, observed
+            if cancel.is_set():
+                raise RunCancelled()
+            observed = completed
             now = time.monotonic()
-            if now - last < .2:
+            if stage == last_stage and now - last < .2:
                 return
-            last = now
+            last, last_stage = now, stage
             with self._db() as db:
                 changed = db.execute(
-                    "UPDATE downloads SET stage=?,completed=? WHERE id=? AND state='running'",
+                    "UPDATE downloads SET stage=?,completed=? WHERE id=? AND state='running' AND cancel_requested=0",
                     (stage, completed, key),
                 )
             if not changed.rowcount:
@@ -150,28 +177,43 @@ class Downloads:
                 raise RunCancelled()
 
         heartbeat = Thread(target=lease, daemon=True)
-        heartbeat.start()
+        existing = False
         state, error = "failed", "Download failed. Check Ollama and try again."
         try:
+            heartbeat.start()
             verify_manifest(model)
             check_active()
-            pull_model(model.tag, cancel=cancel, progress=progress, maximum_bytes=model.download_bytes)
+            # A different client may have installed the tag during registry verification.
+            progress("Checking Installed Models", 0)
+            existing = installed_variant(model, cancel)
             check_active()
-            installed = installed_models(request("/api/tags", timeout=5, cancel=cancel)).get(model.tag, {})
-            check_active()
-            digest = installed.get("digest", "")
-            if not isinstance(digest, str) or digest.removeprefix("sha256:") != model.manifest:
-                raise RuntimeError("Ollama did not confirm the reviewed model digest. Refresh Finder and verify the installed variant.")
+            if not existing:
+                check_space(model)
+                check_active()
+                pull_model(model.tag, cancel=cancel, progress=progress, maximum_bytes=model.download_bytes)
+                check_active()
+                progress("Verifying Installed Model", observed)
+                if not installed_variant(model, cancel):
+                    raise RuntimeError("Ollama did not list the reviewed model after transfer. "
+                                       "Refresh installed models before trying again.")
+                check_active()
             state, error = "complete", None
         except RunCancelled:
             state, error = "stopped", STOPPED
         except (ValueError, RuntimeError) as exc:
             error = str(exc)
+        except sqlite3.Error:
+            error = "Transfer status could not be saved. Check history storage and refresh installed models."
         finally:
             done.set()
-            heartbeat.join()
+            if heartbeat.ident is not None:
+                heartbeat.join()
             try:
-                self._finish(key, state, error)
+                self._finish(key, state, error, existing=existing)
+            except sqlite3.Error:
+                # The last recorded heartbeat can expire after storage recovers.
+                # Never repeat a pull to repair a missing status.
+                pass
             finally:
                 with self._lock:
                     self._active = None

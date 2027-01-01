@@ -29,7 +29,7 @@ class HistoryUnavailable(RuntimeError):
 def expire_downloads(db: sqlite3.Connection) -> None:
     """Retire a stale transfer before a new operation takes the shared profile."""
     db.execute(
-        """UPDATE downloads SET state = 'interrupted', stage = 'Status unavailable', error = ?
+        """UPDATE downloads SET state = 'interrupted', stage = 'Tracking interrupted', error = ?
            WHERE state = 'running' AND heartbeat < ?""",
         ("Meridian lost track of this transfer. Ollama may still be downloading or have saved some layers. "
          "Refresh installed models before retrying.", time.time() - STALE_SECONDS),

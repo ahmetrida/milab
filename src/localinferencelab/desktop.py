@@ -9,6 +9,7 @@ from .catalogue import MODELS
 from .comparison import COMPARISON_VERSION, LEGACY_COMPARISON_VERSION, LEGACY_RATE_NOTE, SUPPORTED_METHODS, compare_runs
 from .comparison_reports import comparison_report
 from .downloads import Downloads
+from .hardware import run_memory
 from .history import History
 from .jobs import Jobs
 from .library import inventory, snapshot
@@ -118,7 +119,7 @@ class Desktop:
                 self.last_run = self.history.latest_stopped_run()
             if self.last_download is None:
                 recent = self.transfers.recent()
-                if recent and recent["state"] in ("interrupted", "stopped"):
+                if recent and recent["state"] in ("interrupted", "stopped", "failed"):
                     self.last_download = recent["id"]
             workloads = [{"id": key, "label": p.label, "prompts": p.prompts, "repeats": p.repeats,
                           "output_tokens": p.output_tokens, "keyed": bool(p.expected_answers)}
@@ -146,7 +147,8 @@ class Desktop:
             return self.saved_action(op, args)
         if op == "detail":
             fields(args, "id")
-            return local_view(self.report(args["id"]))
+            report = self.report(args["id"])
+            return {**local_view(report), "memory": run_memory(report)}
         if op == "compare":
             fields(args, "ids")
             return self.compare(args["ids"])

@@ -18,7 +18,7 @@ from localinferencelab.presets import PRESETS
 from localinferencelab.reports import FORMATS, shareable_comparison, shareable_report
 
 
-MODEL = {"name": "fixture:local", "digest": "a" * 64}
+MODEL = {"name": "fixture:demo", "digest": "a" * 64}
 SETTINGS = dict(model=MODEL["name"], repeats=3, output_tokens=128, context_length=2048, observe_runtime=True)
 PROMPTS = ["Private café", "Second private prompt", "Private café"]
 

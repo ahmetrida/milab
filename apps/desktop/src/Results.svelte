@@ -8,6 +8,7 @@
   import { trialCounts } from './trialCounts'
   import Pager from './Pager.svelte'
   import Retry from './Retry.svelte'
+  import RunMemory from './RunMemory.svelte'
   import Origami from './Origami.svelte'
   let { result: r }: { result: Result } = $props()
   let page = $state(0)
@@ -135,6 +136,7 @@
       Elapsed time includes the local request through its final stream frame. Warm-ups and unloaded trials
       are separate. A completed request can still lack a full answer.
     </p>
+    <RunMemory memory={r.memory} />
     <details>
       <summary>Run settings and device evidence</summary>
       <dl>

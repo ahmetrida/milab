@@ -130,8 +130,11 @@ export const ui = $state({
   setupTerms: false,
   setupUse: false,
   device: null as Device | null,
+  readingsStale: true,
   models: [] as DisplayModel[],
   inventory: [] as DisplayModel[],
+  checkingModels: false,
+  modelChanges: '',
   suggestions: {} as Record<string, string[]>,
   task: -1,
   more: false,
@@ -172,7 +175,7 @@ export const ui = $state({
   lab: {
     model: '',
     digest: '',
-    requireSelection: false,
+    autoSelect: true,
     mode: 'quick' as Mode,
     task: 0,
     level: 0,
@@ -341,6 +344,8 @@ export function report(source: ReportSource) {
 export function detail(id: string) {
   if (ui.result?.run_id !== id) ui.result = null
   go('details', true)
+  // The return trail keeps the opener, including the Lab and Overview.
+  ui.section = 'results'
   ui.activeId = id
 }
 export function setTheme(mode: Theme, el?: HTMLElement) {

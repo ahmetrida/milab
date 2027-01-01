@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from .core import validate_settings
 from .library import inventory, model_digest
-from .ollama import is_local_tag, local_capabilities, request
+from .ollama import is_local_tag, local_capabilities, request, tag_problem
 from .preflight import parse_prompt_input
 from .workloads import builtins, request_counts
 
@@ -45,6 +45,8 @@ def review(selection: Selection) -> Review:
     model, digest, preset = selection["model"], selection["digest"], selection["preset"]
     if not isinstance(model, str) or not is_local_tag(model) or not isinstance(digest, str) or not digest:
         raise ValueError("Choose a verified installed local model.")
+    if problem := tag_problem(model):
+        raise ValueError(problem)
     for field in ("observe_runtime", "cold_start"):
         if type(selection[field]) is not bool:
             raise ValueError("Choose the runtime observation and load settings again.")
@@ -83,6 +85,9 @@ def review(selection: Selection) -> Review:
     warnings = []
     if capabilities["max_context"] is None:
         warnings.append("The model's maximum context is unknown. Ollama may adjust the request.")
+    if context > 4096:
+        warnings.append("This context exceeds the 4,096-token default. The short-context fit estimate does not "
+                        "cover this request. A larger context can need more memory.")
     if capabilities["thinking"] and think is not False:
         warnings.append("Thinking can consume the output budget before a visible answer arrives.")
     if cap < 128:

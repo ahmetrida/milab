@@ -137,6 +137,16 @@ def exercise(bundle: Path, work: Path):
         if len(trials) != 12 or any(row["generation_tokens_per_second"] is not None
                                     or row["generation_ns"] != 1000 for row in trials):
             raise ValueError("Reopened trials must preserve the counter and withhold single-token speed.")
+        memory = app.call("detail", id=ids[0])["memory"]
+        if (memory["resident_bytes"] != 422000000 or memory["vram_bytes"] != 0
+                or not memory["runtime_at"] or memory["preflight_at"] is not None):
+            raise ValueError("Reopened memory evidence must preserve the saved amounts and times.")
+        if app.call("detail", id=ids[1])["memory"]["vram_bytes"] is not None:
+            raise ValueError("A missing allocation cannot be treated as a measured zero.")
+        content = app.call("export", id=ids[0], format="json")["content"]
+        if any(value in content for value in ("422000000", "vram_bytes", "resident_bytes", memory["runtime_at"])):
+            raise ValueError("A private amount or time escaped into a shared report.")
+    print("Saved memory readings survived restart and stayed out of the Windows JSON export.", flush=True)
     print("Both saved methods retained their generation speed rules after restart.", flush=True)
     print("The extracted Windows worker reopened the ordered comparison with both output limits.", flush=True)
     if original.read_bytes() != untouched or list(original.parent.iterdir()) != [original]:

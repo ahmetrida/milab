@@ -7,7 +7,6 @@
     ChevronRight,
     LayoutGrid,
     List,
-    RefreshCw,
     Pin,
     PinOff,
     X
@@ -24,7 +23,9 @@
     motionOff,
     type DisplayModel
   } from './store.svelte'
-  import { refresh, external } from './runtime'
+  import { external } from './runtime'
+  import InventoryStatus from './InventoryStatus.svelte'
+  import TransferStatus from './TransferStatus.svelte'
   import { modelSize, fits, labFor } from './models'
   import Origami from './Origami.svelte'
   import Finder from './Finder.svelte'
@@ -83,7 +84,8 @@
 </script>
 
 {#snippet availability(m: DisplayModel)}
-  {#if m.local}<span class="pill good"><Check size={14} />Installed</span>
+  {#if m.local && ui.readingsStale}<span class="pill">Previously listed</span>
+  {:else if m.local}<span class="pill good"><Check size={14} />Installed</span>
   {:else if m.downloadable}<span class="pill lilac">Direct download</span>
   {:else}<span class="pill">External source</span>{/if}
 {/snippet}
@@ -102,15 +104,6 @@
         <option value={-1}>All tasks</option>
         {#each tasks as task, i}<option value={i}>{task}</option>{/each}
       </select>
-      <button
-        class="icon"
-        title="Refresh inventory"
-        aria-label="Refresh inventory"
-        disabled={ui.working || !!ui.jobs}
-        onclick={refresh}
-      >
-        <RefreshCw size={19} class={ui.working ? 'spin' : ''} />
-      </button>
     </div>
     <div class="split">
       <div class="segment" role="group" aria-label="Availability">
@@ -148,6 +141,7 @@
         </div>
       </div>
     </div>
+    <InventoryStatus />
   </div>
   {#if !ui.online}<div class="split hint">
       <span class="small">Browse offline. Connect to check what’s installed on this device.</span>
@@ -170,7 +164,7 @@
                   </span>{/if}
               </div>
               <h2 id="model-title">{m.name}</h2>
-              <code class="small">{m.tag}</code>
+              {#if m.name !== m.tag}<code class="small">{m.tag}</code>{/if}
             </div>
           </div>
           <div class="row tight pin-tools">
@@ -179,6 +173,7 @@
                 class="icon"
                 aria-label="Pin as preferred model"
                 title="Pin as preferred model"
+                disabled={ui.checkingModels}
                 aria-pressed={prefs.defaultModel === m.tag && prefs.defaultDigest === m.digest}
                 onclick={() => pin(m)}
               >
@@ -215,19 +210,36 @@
           <div class="pad group">
             <div class="split">
               <h3>On your device</h3>
-              <button class={'pill ' + fit.tone} onclick={() => openDialog('fit', m.tag)}>{m.fit}</button>
+              <button class={'pill ' + fit.tone} onclick={() => openDialog('fit', m.tag)}>
+                {fit.label}
+              </button>
             </div>
-            <p>{m.reason}</p>
+            <p>{fit.hint}</p>
             <button class="link left" onclick={() => openDialog('device')}>
               Device details <ChevronRight size={16} />
             </button>
           </div>
         </div>
         {#if m.problem}<p class="callout warn">{m.problem}</p>{/if}
+        {#if ui.activity.download?.model === m.tag && ['stopped', 'interrupted', 'failed'].includes(ui.activity.download.state)}
+          <div class="group tight pad">
+            <h3>Last transfer · {ui.activity.download.stage}</h3>
+            <TransferStatus transfer={ui.activity.download} />
+            {#if ui.activity.download.state === 'failed' && ui.activity.download.error}
+              <p class="small">{ui.activity.download.error}</p>
+            {/if}
+          </div>
+        {/if}
         <details>
           <summary>Identity and source</summary>
           <div class="group tight">
-            <span class="small">{m.local ? 'Installed SHA-256' : 'Listed SHA-256'}</span><code>
+            <span class="small">
+              {!m.local
+                ? 'Listed SHA-256'
+                : ui.readingsStale
+                  ? 'Last observed SHA-256'
+                  : 'Installed SHA-256'}
+            </span><code>
               {m.local ? m.digest || 'Unavailable' : m.manifest}
             </code>
             {#if m.changed}<p>Listed digest</p>
@@ -238,13 +250,17 @@
           </div>
         </details>
         <div class="actions">
-          {#if m.local && !m.problem}<button class="primary" onclick={() => labFor(m.tag, ui.libTask)}>
+          {#if m.local && !m.problem}<button
+              class="primary"
+              disabled={ui.checkingModels}
+              onclick={() => labFor(m.tag, ui.libTask)}
+            >
               Use in Lab<ArrowRight size={17} />
             </button>
           {:else if m.local}<button class="secondary" onclick={() => guide(2)}>Check installation</button>
           {:else if m.downloadable && ui.online}<button
               class="primary"
-              disabled={!!ui.jobs}
+              disabled={!!ui.jobs || ui.checkingModels || ui.checkingActivity}
               onclick={() => openDialog('download', m.tag)}
             >
               Review download<ArrowRight size={17} />
@@ -283,14 +299,14 @@
         </div>
         <p>{m.note}</p>
         <div class="row bottom">
-          <span class={'pill ' + fits(m).tone}>{m.fit}</span><span class="arrow">
+          <span class={'pill ' + fits(m).tone}>{fits(m).label}</span><span class="arrow">
             <ChevronRight size={18} />
           </span>
         </div>
       </button>
     {/each}
   </div>
-  {#if !filtered.length}<section class="card empty">
+  {#if !ui.checkingModels && !filtered.length}<section class="card empty">
       <h2>
         {!ui.online && ['Installed', 'External'].includes(ui.filter)
           ? 'Connect to check installed models'

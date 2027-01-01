@@ -27,6 +27,8 @@ export interface Device {
   cpu: string | null
   ram_total: number | null
   ram_available: number | null
+  group_memory: { limit: number; usage: number } | null
+  gpu_status: 'reported' | 'partial' | 'unavailable' | 'not_found' | 'error'
   disk_free: number | null
   observed_at: string
   gpus: { name: string; total: number; free: number }[]
@@ -254,6 +256,14 @@ export interface Summary extends Entry {
   hardware?: { processor?: string; logical_cpus?: number; machine?: string }
 }
 export interface Result extends Summary {
+  memory: {
+    state: 'off' | 'unavailable' | 'unmatched' | 'not_recorded' | 'unverified' | 'recorded' | 'incomplete'
+    preflight_at: string | null
+    available_bytes: number | null
+    runtime_at: string | null
+    resident_bytes: number | null
+    vram_bytes: number | null
+  }
   samples: Trial[]
   prompt_metrics: {
     prompt_index: number

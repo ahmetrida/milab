@@ -31,6 +31,7 @@
   import Parameters from './Parameters.svelte'
   import Prompts from './Prompts.svelte'
   import Activity from './Activity.svelte'
+  import InventoryStatus from './InventoryStatus.svelte'
   const lab = ui.lab
   const modes = [
     ['quick', 'Quick Check', 'Timer', 'Three everyday prompts for speed and responsiveness.'],
@@ -40,6 +41,7 @@
     ['custom', 'Custom prompts', 'NotebookPen', 'Write, copy or import your own prompts.']
   ] as const
   let model = $derived(byTag(lab.model))
+  let canChoose = $derived(ui.inventory.some((m) => !m.problem && m.digest))
   let test = $derived(workload())
   let count = $derived(test?.prompts.length ?? lab.custom.length)
   let counts = $state<Counts>()
@@ -70,7 +72,7 @@
   let prompts = $state<HTMLDetailsElement>()
   let settings = $state<HTMLDetailsElement>()
   function select(tag: string) {
-    lab.requireSelection = !tag
+    lab.autoSelect = false
     lab.model = tag
     lab.digest = byTag(tag)?.digest || ''
     lab.info = ''
@@ -103,7 +105,7 @@
             {#if model}<Origami art={model.art} size={55} />{/if}
             <select
               aria-label="Model"
-              disabled={!ui.online || !ui.inventory.length}
+              disabled={!ui.online || ui.checkingModels || !canChoose}
               value={lab.model}
               onchange={(e) => select(e.currentTarget.value)}
             >
@@ -117,17 +119,30 @@
                 </option>{/each}
             </select>
           </div>
-          {#if !ui.online}<p class="caption">
+          <InventoryStatus />
+          {#if !ui.online && !ui.fault}<p class="caption">
               Prepare a test here. Connect Ollama when you’re ready to select your local model.
             </p>
-          {:else if !ui.inventory.length}<p class="caption">
-              No local text models found. Open the Model Library to install one.
-            </p>
-          {:else if lab.info}<p class="caption">{lab.info}</p>{/if}
+          {:else if ui.online && !ui.checkingModels}
+            {#if lab.info && canChoose && (!ui.readingsStale || !lab.autoSelect)}<p class="caption">
+                {lab.info}
+              </p>{/if}
+            {#if !ui.readingsStale && !ui.inventory.length}<p class="caption">
+                No local models found. Open the Model Library to find one.
+              </p>
+            {:else if !ui.readingsStale && !canChoose}
+              <p class="caption">
+                No installed model is available for testing. Check each model in the Model Library.
+              </p>
+            {/if}
+          {/if}
           {#if model?.local}<div class="wrap">
-              <span class="pill good">Installed</span>{#if model.quant}<span class="pill">
+              <span class={['pill', { good: !ui.readingsStale }]}>
+                {ui.readingsStale ? 'Previously listed' : 'Installed'}
+              </span>{#if model.quant}<span class="pill">
                   {model.quant}
                 </span>{/if}{#if model.external}<span class="pill warn">Verify source</span>{/if}
+              <button class="link" onclick={() => openDialog('fit', model!.tag)}>Check fit</button>
             </div>{/if}
         </section>
         <section class="card stack">
@@ -262,7 +277,10 @@
           {:else if !ui.online}<button class="primary" onclick={() => openDialog('setup')}>
               Connect Ollama<ArrowRight size={18} />
             </button>
-          {:else if !ui.inventory.length}<button class="primary" onclick={() => browse()}>
+          {:else if ui.checkingModels || ui.checkingActivity}<button class="primary" disabled>
+              Checking models…
+            </button>
+          {:else if !canChoose}<button class="primary" onclick={() => browse()}>
               Find a model<ArrowRight size={18} />
             </button>
           {:else}

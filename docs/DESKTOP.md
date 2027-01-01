@@ -68,7 +68,41 @@ npx playwright install chromium
 npm run test:ui
 ```
 
-These tests use a fresh local profile and the packaged engine. Only the native command transport and file picker are replaced. Set `$env:MERIDIAN_TEST_MODEL = "smollm2:135m"` in PowerShell before running them to exercise real inference if that model is installed. Omit the variable to skip live inference. The Linux desktop CI job also runs the compiled Tauri window with WebKitGTK under a private virtual display. It checks the worker, empty SQLite history, setup controls, navigation, second launch and offline report previews in a disposable profile. Windows and macOS compile the host and run native tests. Physical hardware, installers and assistive technology still need separate checks.
+These tests use a fresh local profile and the packaged engine. They replace the native command transport and file picker. Some cases also simulate changing model lists or storage failures. Set `$env:MERIDIAN_TEST_MODEL = "smollm2:135m"` in PowerShell before running them to exercise real inference if that model is installed. Omit the variable to skip live inference. The Linux desktop CI job also runs the compiled Tauri window with WebKitGTK under a private virtual display. It checks the worker, empty SQLite history, setup controls, navigation, second launch and offline report previews in a disposable profile. Windows and macOS compile the host and run native tests. Physical hardware, installers and assistive technology still need separate checks.
+
+## When another application changes the installed models
+
+While connected and idle, Meridian checks the local Ollama list when you enter **Model Library** or **Benchmark Lab** and when you return to either screen from another window. You can also choose **Refresh**. A check reads model and device information without downloading a model or starting a generation. It leaves an open review alone. The engine verifies the approved model again before starting.
+
+The timestamp marks the last successful check. Counts refer to tags, so a rename may appear as one removal and one addition. If the selected model disappears, changes digest or becomes unusable, choose a model again. Your prompts and settings stay in place. If a pinned model cannot be verified on connection, select a model yourself or use **Settings → Local AI → Clear preference**. A failed connection means the list is unknown. Reconnect before relying on it.
+
+Ollama 0.40.26 can list a literal tag ending in `:local` yet resolve it to the same name ending in `:latest` when asked for model details. Meridian explains this ambiguity in the library and prevents a run with that tag. Select a different, explicit installed tag whose identity you can verify.
+
+Automatic selection considers identified, installed variants with a **Recommended** fit. A task benchmark also requires a match in the task list. Among matches the smaller variant comes first. This is a starting point for testing. A verified preference takes precedence, with a warning if task or fit evidence is missing. When memory appears insufficient, choose manually after checking the device. Changing tasks keeps manual selections and models copied from earlier results.
+
+## Checking device readings and fit
+
+On **Overview**, open **Your device** to inspect the timestamp, the last physical memory readings, model drive estimate and individual NVIDIA devices. **Refresh readings** works offline. While connected it checks the local model list too. A missing NVIDIA tool, a timeout and incomplete readings have different explanations. Free memory greater than a device's total is discarded. A missing reading cannot establish that the device is absent.
+
+Hardware fit is advisory. For five minutes after a reading, the short-context screen uses the listed weight size, a provisional 384 MiB allowance and a separate reserve of 512 MiB on one NVIDIA device or 768 MiB in system RAM. The two pools are evaluated separately. A limited Linux memory group can make the estimate uncertain. Its usage includes cache and the service can run under a different limit. A context above the 4,096-token default gets a separate warning at review.
+
+Old or invalid timestamps suppress automatic suggestions and show **Unverified**. A worker clock up to one second ahead is treated as current to allow for rounding. A clock correction cannot extend the five-minute timer. Expiry itself makes no runtime request. Choose **Check fit** in the Lab or open a model's fit label in the Library to refresh. A new reading cannot prove which device Ollama will use or guarantee that a workload fits.
+
+## Reading the memory evidence from a benchmark
+
+Open a saved result in **Benchmark Results** and expand **Memory readings for this run**. This view works offline and uses only the saved record. **Before testing** shows available system RAM from the startup check for that run. **After the trials** shows the loaded model size and VRAM allocation reported by Ollama when **Record a runtime snapshot** was enabled. Meridian records the time each check returned. Older results can have values without those times.
+
+The after-trial check uses the existing local `/api/ps` request. It requires a single matching tag and digest. The local view also checks the saved source and identity at both ends of the run. A reported zero is distinct from an absent value. Conflicting sizes, such as a VRAM allocation larger than the total size, are withheld. Stopping a benchmark can prevent this check. A missing snapshot leaves saved trials intact.
+
+The two checks answer different questions. Available RAM describes the whole host. The reported model size can include VRAM, so adding them double-counts memory. A single snapshot cannot establish peak usage, per-trial placement, GPU utilisation or power. Observation times and amounts stay out of HTML, CSV and JSON reports. The existing public context and VRAM allocation flag remain available for comparison when supported.
+
+## Checking an interrupted model download
+
+Open the last transfer in **Model Library** and refresh the installed list. The transfer record describes what Meridian observed. The current model check compares the installed digest with the current catalogue. If they match, there is no need to download again. If the tag has a different identity, inspect the source before use. The original transfer record stays unchanged.
+
+**Stop waiting** closes the owning session's request. Ollama can keep layers or continue work for another client. The local model list cannot show every in-progress transfer. If no installed copy is listed, check the other client before deciding whether to retry. Reopening the app or refreshing never starts a download.
+
+A confirmed download checks the registry manifest and then the installed list again. A matching installation skips the pull. A conflicting identity, unreadable list or insufficient free space blocks it. The progress bar shows layer bytes reported by Ollama, which may include cached layers. Only a matching installed digest confirms installation.
 
 ## When history storage is low
 

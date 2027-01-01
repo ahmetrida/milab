@@ -23,9 +23,9 @@
       lab.task = workload.task
       lab.level = workload.level
     }
+    lab.autoSelect = false
     selectMode(workload.mode)
     lab.advanced = true
-    lab.requireSelection = !sameModel
     lab.model = sameModel ? result.model : ''
     lab.digest = sameModel ? digest : ''
     lab.info = sameModel

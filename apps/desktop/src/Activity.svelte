@@ -3,6 +3,7 @@
   import { ui, byTag, openDialog, go, bytes, number } from './store.svelte'
   import { showLatest } from './runtime'
   import Origami from './Origami.svelte'
+  import TransferStatus from './TransferStatus.svelte'
   let run = $derived(ui.lastKind === 'run' && ui.activity.run?.id === ui.lastJob ? ui.activity.run : null)
   let download = $derived(
     ui.lastKind === 'download' && ui.activity.download?.id === ui.lastJob ? ui.activity.download : null
@@ -74,12 +75,12 @@
         </div>
         {#if run}<span class="small">{number(run.saved)} of {number(run.total)} trials saved</span>
         {:else if download}<span class="small">
-            {bytes(download.completed)} of {bytes(download.total)}
+            {bytes(download.completed)} observed · {bytes(download.total)} reviewed
           </span>{/if}
       </div>
       {#if run}<progress aria-label="Saved trials" max={run.total} value={run.saved}></progress>
       {:else if download}<progress
-          aria-label="Transferred bytes"
+          aria-label="Observed layer bytes"
           max={download.total}
           value={download.completed}
         ></progress>{/if}
@@ -108,11 +109,14 @@
           the completed run and its answer key.
         </p>
       {:else if download}<p class="small">
-          Only observed transfer bytes are shown. Ollama may reuse existing layers. The final model digest
-          must match the approved variant.
+          Ollama can reuse existing layers. The bar shows reported layer progress. Installation requires a
+          matching model digest.
         </p>{/if}
     </div>
     {#if problem && !storagePending}<p class="callout warn" role="alert">{problem}</p>{/if}
+    {#if download && !active && status !== 'complete'}
+      <TransferStatus transfer={download} />
+    {/if}
     {#if active}
       {#if storagePending}
         <p>
@@ -121,7 +125,9 @@
       {:else if quiet}
         <p class="callout warn">
           The last session has stopped reporting progress. Meridian checks for updates for up to 45 seconds
-          after its last signal. Saved trials are kept. Nothing will restart automatically.
+          after its last signal. {download
+            ? 'Ollama may still be transferring layers.'
+            : 'Saved trials are kept.'} Nothing will restart automatically.
         </p>
       {:else}<p>
           {ui.jobs?.owned
