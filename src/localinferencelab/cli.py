@@ -91,6 +91,8 @@ def _run_experiment(args, path: Path) -> int:
         "output": str(args.output) if args.output is not None else None,
         "run_id": report["run_id"], "status": report["status"],
         "median_elapsed_seconds": report["median_elapsed_seconds"],
+        "execution": report["execution"], "answers": report["answers"],
+        "evaluation_summary": report["evaluation_summary"], "findings": report["findings"],
     }))
     if report["status"] != "complete":
         print(f"Error: {report['error']}", file=sys.stderr)

@@ -1,6 +1,5 @@
 """Loopback browser workspace built on the shared benchmark and history services."""
 
-from collections import defaultdict
 from datetime import date
 from hashlib import sha256
 from io import StringIO
@@ -8,7 +7,6 @@ from pathlib import Path
 import re
 from secrets import compare_digest, token_urlsafe
 import sqlite3
-from statistics import median
 from threading import Lock
 
 from flask import Flask, Response, abort, jsonify, redirect, render_template, request, session, url_for
@@ -18,6 +16,7 @@ from ..catalogue import MODELS, PURPOSES, REVIEWED, recommendations
 from ..comparison import compare_runs
 from ..core import models
 from ..hardware import machine_snapshot, size_label
+from ..evidence import verified_preset
 from ..history import History
 from ..metrics import summarize
 from ..preflight import MAX_PROMPT_FILE_BYTES, check_export_space, parse_prompt_input
@@ -30,16 +29,6 @@ LOOPBACK = "127.0.0.1"
 UPLOAD_LIMIT = MAX_PROMPT_FILE_BYTES + 65536
 RUN_ID = re.compile(r"[0-9a-f]{32}")
 
-
-def _prompt_metrics(samples: list[dict]) -> list[dict]:
-    values = defaultdict(list)
-    for sample in samples:
-        if not sample["warmup"] and sample.get("status", "complete") == "complete" and not sample.get("cold_start") and sample.get("elapsed_ns") is not None:
-            values[sample["prompt_index"]].append(sample["elapsed_ns"] / 1e9)
-    return [
-        {"label": f"Prompt {index + 1}", "min": min(times), "max": max(times), "median": median(times), "count": len(times)}
-        for index, times in sorted(values.items())
-    ]
 
 
 def _settings() -> dict:
@@ -272,9 +261,9 @@ def create_app(database: Path, port: int = 8765) -> Flask:
     @app.get("/history/<run_id>")
     def run_detail(run_id):
         report = summarize(saved_run(run_id))
-        groups = _prompt_metrics(report["samples"])
-        scale = max(1.0, max((group["max"] for group in groups), default=0))
-        preset = PRESETS.get(report.get("preset"))
+        groups = [group for group in report["prompt_metrics"] if group["count"]]
+        scale = max((group["max"] for group in groups), default=0) or 1
+        preset = PRESETS.get(verified_preset(report))
         return page("result", report=report, groups=groups, scale=scale,
                     workload=preset.label if preset else "Custom Workload")
 

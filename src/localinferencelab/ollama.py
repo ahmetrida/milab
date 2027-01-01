@@ -158,7 +158,8 @@ def generation_sample(result: dict, *, include_output: bool) -> dict:
 def generate(payload: dict, *, timeout: float, cancel=None, include_output: bool = False) -> dict:
     """Measure client-observed NDJSON frames and backend counters independently."""
     started = time.perf_counter_ns()
-    first_output = first_answer = first_output_kind = None
+    first_frame = first_output = first_answer = first_output_kind = None
+    has_thinking = False
     chunks = []
     total = 0
     sample = None
@@ -176,10 +177,19 @@ def generate(payload: dict, *, timeout: float, cancel=None, include_output: bool
             done = frame.get("done")
             if not isinstance(answer, str) or not isinstance(thinking, str) or type(done) is not bool:
                 raise RuntimeError("Local Ollama returned an invalid generation frame")
-            if first_output is None and (answer or thinking):
+            try:
+                answer.encode("utf-8")
+                thinking.encode("utf-8")
+            except UnicodeError as exc:
+                raise RuntimeError("Local Ollama returned invalid response text") from exc
+            if first_frame is None:
+                first_frame = observed
+            visible, reasoning = bool(answer.strip()), bool(thinking.strip())
+            has_thinking |= reasoning
+            if first_output is None and (visible or reasoning):
                 first_output = observed
-                first_output_kind = "thinking_and_answer" if thinking and answer else "thinking" if thinking else "answer"
-            if first_answer is None and answer:
+                first_output_kind = "thinking_and_answer" if reasoning and visible else "thinking" if reasoning else "answer"
+            if first_answer is None and visible:
                 first_answer = observed
             if include_output and answer:
                 chunks.append(answer)
@@ -189,6 +199,9 @@ def generate(payload: dict, *, timeout: float, cancel=None, include_output: bool
                 )
                 sample.update(
                     elapsed_ns=observed,
+                    first_frame_ns=first_frame,
+                    has_answer=first_answer is not None,
+                    has_thinking=has_thinking,
                     first_output_ns=first_output,
                     first_output_kind=first_output_kind,
                     first_answer_ns=first_answer,

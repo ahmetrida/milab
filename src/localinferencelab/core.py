@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 from threading import Event
 
+from .evidence import OBSERVATION_VERSION
 from .history import History, utc_now
 from .metrics import phase_rate, summarize
 from .ollama import DEFAULT_REQUEST_TIMEOUT, RunCancelled, generate, installed_models, is_resident, request, runtime_observation
@@ -100,6 +101,7 @@ def run(
         "schema_version": 1,
         "application_version": application_version,
         "protocol_version": "ollama-stream-v1",
+        "observation_version": OBSERVATION_VERSION,
         "created_at": utc_now(),
         "engine": "ollama",
         "engine_version": None,
@@ -127,7 +129,9 @@ def run(
         "run_timeout_seconds": run_timeout,
         "limits": [
             "Warm-up trials are excluded from summaries. Later trials use the same prompts and may reuse cached work.",
-            "First output is the first nonempty streamed text frame, not a verified token boundary.",
+            "Frame times are observed by the client. First output excludes whitespace and can include thinking.",
+            "First answer requires visible response text. Stream frames do not establish token boundaries.",
+            "Generation counters may include non-visible output.",
             "Phase rates use Ollama counters and durations. Prompt caching can affect the counters.",
             "The OS file cache is uncontrolled. A verified model unload does not establish a system cold start.",
             "Effective context and device placement are unverified unless separately observed. Hardware power is unavailable.",
@@ -144,7 +148,8 @@ def run(
         raise ValueError("A reserved run requires a history database")
     stop = cancel if cancel is not None else Event()
     lease = history.monitor(run_id, stop) if history is not None else nullcontext()
-    deadline = time.monotonic() + run_timeout
+    started = time.monotonic()
+    deadline = started + run_timeout
 
     def budget() -> float:
         if stop.is_set():
@@ -198,8 +203,8 @@ def run(
                             sample["exact_result"] = exact_result(
                                 sample.get("response", ""), expected[prompt_index], sample.get("done_reason"),
                             )
-                            if not include_output:
-                                sample.pop("response", None)
+                        if not include_output:
+                            sample.pop("response", None)
                         trial.update(
                             sample,
                             status="complete",
@@ -256,6 +261,7 @@ def run(
         if history is None:
             raise
         status, error = "failed", str(exc)
+    report["run_elapsed_seconds"] = time.monotonic() - started
     if history is not None:
         history.update(run_id, report)
         status, error = history.finish(run_id, status, error)
