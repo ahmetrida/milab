@@ -53,9 +53,10 @@ BrandingText "Meridian Inference Lab  ${VERSION}"
 ; Refuse redirection before installing or removing any managed files.
 !macro CheckDirectory folder
   System::Call 'kernel32::GetFileAttributesW(w "${folder}") i.r0'
-  ${If} $0 != -1
+  ; LogicLib's <> compares numbers. IntOp returns decimal text for the bit mask.
+  ${If} $0 <> -1
     IntOp $0 $0 & 0x410
-    ${If} $0 != 0x10
+    ${If} $0 <> 0x10
       !insertmacro StopWith "A folder is redirected or occupied. Setup stopped to protect your files."
     ${EndIf}
   ${EndIf}
@@ -98,7 +99,7 @@ Section "Meridian"
     !insertmacro StopWith "A Start menu shortcut already uses this name. No files have been replaced."
   ${EndIf}
   System::Call 'kernel32::CreateDirectoryW(w "$INSTDIR", p 0) i.r0'
-  ${If} $0 == 0
+  ${If} $0 = 0
     !insertmacro StopWith "Setup needs a new application folder. Check the install location. No existing folder has been replaced."
   ${EndIf}
   ClearErrors

@@ -25,15 +25,18 @@ def registration() -> tuple[str, str] | None:
         return None
 
 
-def uninstall(path: Path, shortcut: Path):
+def uninstall(path: Path, shortcut: Path, *, keep_folder: bool):
     subprocess.run([path / "Uninstall.exe", "/S"], check=True, timeout=90)
     # NSIS relaunches its uninstaller from a separate directory.
     deadline = monotonic() + 60
     while monotonic() < deadline:
-        if not (path / "Uninstall.exe").exists() and not shortcut.exists() and not registration():
+        if (not (path / "Uninstall.exe").exists() and not shortcut.exists()
+                and not registration() and (keep_folder or not path.exists())):
             return
         sleep(.25)
-    raise TimeoutError("Uninstall did not remove the shortcut, uninstaller and registration.")
+    raise TimeoutError(f"Uninstall did not finish. Program present {(path / 'Meridian.exe').exists()}, "
+                       f"shortcut {shortcut.exists()}, uninstaller {(path / 'Uninstall.exe').exists()}, "
+                       f"registration {bool(registration())}.")
 
 
 def exercise(installer: Path, payload: Path, work: Path):
@@ -59,6 +62,18 @@ def exercise(installer: Path, payload: Path, work: Path):
         if installed != expected:
             raise RuntimeError("Installed content differs from the reviewed payload.")
 
+    # An unregistered directory can contain user files. Never adopt or overwrite it.
+    path.mkdir(parents=True)
+    original = path / "Meridian.exe"
+    original.write_bytes(b"unrelated file")
+    collision = subprocess.run([installer, "/S"], timeout=45)
+    if (not collision.returncode or original.read_bytes() != b"unrelated file"
+            or registration() or shortcut.exists()):
+        raise RuntimeError("Setup did not protect an existing, unregistered folder.")
+    original.unlink()
+    path.rmdir()
+    print("An existing folder and file were left intact.", flush=True)
+
     install()
     if history.exists():
         raise RuntimeError("Setup started the app before an explicit launch.")
@@ -74,7 +89,7 @@ def exercise(installer: Path, payload: Path, work: Path):
     repeat = subprocess.run([installer, "/S"], timeout=45)
     if repeat.returncode == 0 or digest(history) != saved or not marker.exists():
         raise RuntimeError("Setup must refuse to replace an existing installation.")
-    uninstall(path, shortcut)
+    uninstall(path, shortcut, keep_folder=True)
     if digest(history) != saved or marker.read_bytes() != b"keep this user file":
         raise RuntimeError("Uninstall affected history or an unrelated file.")
     # Only remove the sentinel created above. rmdir fails if any other file remains.
@@ -89,7 +104,7 @@ def exercise(installer: Path, payload: Path, work: Path):
                 or db.execute("SELECT count(*) FROM trials WHERE run_id=?", (key,)).fetchone() != (2,)):
             raise RuntimeError("Reinstallation lost the saved evidence.")
     saved = digest(history)
-    uninstall(path, shortcut)
+    uninstall(path, shortcut, keep_folder=False)
     if digest(history) != saved or (home / "MeridianValidation").exists():
         raise RuntimeError("Installer affected saved evidence or crossed into the test profile.")
     print("Uninstall preserved history and an unrelated file. Reinstall recovered both trials.", flush=True)
