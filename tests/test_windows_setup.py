@@ -54,6 +54,23 @@ class WindowsSetup(unittest.TestCase):
                     installer.instructions(self.work)
                 f.unlink()
 
+    def test_webview_loader_has_its_own_reviewed_notices(self):
+        with self.assertRaisesRegex(ValueError, "WebView2"):
+            inventory.loader_notices([])
+        packages = [{"name": "webview2-com-sys", "manifest_path": str(self.work / "Cargo.toml")}]
+        lib = self.work / "x64/WebView2LoaderStatic.lib"
+        lib.parent.mkdir()
+        lib.write_bytes(b"example library")
+        with self.assertRaisesRegex(ValueError, "Microsoft SDK"):
+            inventory.loader_notices(packages)
+        with patch.object(inventory, "_LOADER_SHA256", sha256(lib.read_bytes()).hexdigest()):
+            licence, notices = inventory.loader_notices(packages)
+            self.assertIn("Copyright (C) Microsoft Corporation", licence.read_text())
+            self.assertIn("NOTICES AND INFORMATION", notices.read_text())
+            with patch.dict(inventory._LOADER_NOTICES, {licence.name: "changed"}):
+                with self.assertRaisesRegex(ValueError, "changed WebView2"):
+                    inventory.loader_notices(packages)
+
     def test_runtime_list_is_case_insensitive_and_closed(self):
         remove = ["api-ms-win-test.dll", "VCRUNTIME140_1.DLL", "VCRUNTIME140.dll", "ucrtbase.dll"]
         wanted = ["python312.dll", "libcrypto-3.dll", "libssl-3.dll", "sqlite3.dll", "libffi-8.dll"]

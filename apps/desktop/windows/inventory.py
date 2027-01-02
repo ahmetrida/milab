@@ -81,6 +81,33 @@ def notice_files(folder: Path):
                 yield path
 
 
+# The MSVC bindings link Microsoft's loader statically. Its BSD notice is separate
+# from the Rust bindings' MIT notice and from the user-installed WebView2 Runtime.
+_LOADER_VERSION = "1.0.3800.47"
+_LOADER_SHA256 = "89c6b872783b8f6c3cedbff618adb42082d455c615453ae10cfc753f1e8f25d8"
+_LOADER_NOTICES = {
+    "WebView2Loader-LICENSE.txt": "9995174528dba139ca753d02d8667dbec49f65ab17e65c643a914f2b58cfb4a2",
+    "WebView2Loader-NOTICE.txt": "106423785c5b7eba0a8e61d1837f2132e9c828e20ad530f565d981c1df60dd90",
+}
+
+
+def loader_notices(packages):
+    matches = [p for p in packages if p["name"] == "webview2-com-sys"]
+    if len(matches) != 1:
+        raise ValueError("Review the Windows WebView2 loader dependencies.")
+    folder = Path(matches[0]["manifest_path"]).parent
+    library = folder / "x64/WebView2LoaderStatic.lib"
+    if sha256(library.read_bytes()).hexdigest() != _LOADER_SHA256:
+        raise ValueError("Review the WebView2 loader and Microsoft SDK notices.")
+    files = []
+    for name, expected in _LOADER_NOTICES.items():
+        path = DESKTOP / "windows/notices" / name
+        if sha256(path.read_text(encoding="utf-8").encode()).hexdigest() != expected:
+            raise ValueError("Review the changed WebView2 loader notice.")
+        files.append(path)
+    return files
+
+
 _OPENSSL_LICENCE = "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
 _RUNTIME_DLLS = {"python312.dll", "sqlite3.dll", "libffi-8.dll", "libcrypto-3.dll", "libssl-3.dll"}
 
@@ -119,7 +146,10 @@ def source_locations(components, lock: Path):
             raise ValueError("Missing MPL source archive checksum for " + item["bom-ref"])
         lines += [name + " " + version, f"https://static.crates.io/crates/{name}/{name}-{version}.crate",
                   "SHA-256 " + crates[name, version], ""]
-    lines += ["Runtime and packaging sources",
+    lines += ["Microsoft WebView2 x64 static loader (included in the desktop host)",
+              f"https://www.nuget.org/packages/Microsoft.Web.WebView2/{_LOADER_VERSION}",
+              "build/native/x64/WebView2LoaderStatic.lib", "SHA-256 " + _LOADER_SHA256, "",
+              "Runtime and packaging sources",
               f"https://www.python.org/ftp/python/{platform.python_version()}/",
               f"https://github.com/openssl/openssl/tree/openssl-{ssl.OPENSSL_VERSION.split()[1]}",
               "https://www.sqlite.org/copyright.html", "https://github.com/libffi/libffi",
@@ -155,6 +185,7 @@ def collect(destination: Path, target: str, *, compiler_notice: Path | None = No
     meta = json.loads(check_output(
         ["cargo", "metadata", "--frozen", "--format-version", "1", "--filter-platform", target],
         cwd=DESKTOP / "src-tauri"))
+    record("nuget", "Microsoft.Web.WebView2", _LOADER_VERSION, "BSD-3-Clause", loader_notices(meta["packages"]))
     for crate in meta["packages"]:
         if crate["source"]:
             record("cargo", crate["name"], crate["version"], crate["license"],
@@ -203,6 +234,7 @@ def collect(destination: Path, target: str, *, compiler_notice: Path | None = No
                      "See the CPython notices for libffi and SHA256SUMS.txt for the exact files.\n"
                      "See SOURCES.txt for MPL 2.0 source archives and checksums.\n"
                      "CPython includes additional Windows conditions for linked Microsoft code.\n"
+                     "Microsoft.Web.WebView2 supplies the static loader. Its SDK notices follow.\n"
                      "The system UCRT, x64 VC runtime, WebView2 Runtime, Ollama and model weights are separate.\n")
         for notice, names in notices.items():
             output.write("\n" + "-" * 72 + "\n" + "\n".join(sorted(names)) + "\n\n" + notice + "\n")
