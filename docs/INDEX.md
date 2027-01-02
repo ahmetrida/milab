@@ -1,22 +1,35 @@
-# Documentation
+# Meridian Inference Lab Guides
 
-| Record | Use |
-| --- | --- |
-| [Contributor Guide](CONTRIBUTING.md) | Local development, useful bug reports, and test evidence. |
-| [Support](SUPPORT.md) | Verified platforms, limits, and open release checks. |
-| [Architecture](ARCHITECTURE.md) | Current runner, reports, storage, and release boundaries. |
-| [Browser Workspace](WORKSPACE.md) | Start the browser workspace and see what it supports. |
-| [Browser Design](design/PHASE-3.md) | Design system, layouts, and validation evidence. |
-| [Benchmark Variability](validation/BENCHMARK-VARIABILITY.md) | Sanitised Linux measurements, open limits, and follow-up. |
-| [Browser Workspace Validation](validation/WORKSPACE-VALIDATION.md) | Fixture coverage and actual Linux CPU workflow evidence. |
-| [Model Download and Launcher Validation](validation/PHASE-4-VALIDATION.md) | Finder, real download, cancellation, and launcher evidence. |
-| [V1 Validation](validation/V1-VALIDATION.md) | Scoring, unloaded trials, export privacy, and remaining gates. |
-| [v1.0 release readiness](release/READINESS.md) | Earlier evidence, outstanding checks and known limits. |
-| [Windows launcher checklist](release/WINDOWS-CHECKLIST.md) | Test the browser workspace on a Windows PC, including GPU, offline and accessibility checks. |
-| [Windows results form](release/WINDOWS-RESULTS.md) | Record a pass, failure or blocker for each launcher check without sharing personal data. |
-| [Windows desktop installer](WINDOWS-INSTALLER.md) | Verify, install and remove the native app while keeping its ordinary profile. |
-| [Windows desktop test](WINDOWS-TEST.md) | Check the separate Meridian.exe test build with an existing local model. |
-| [Windows CLI Diagnostics](WINDOWS-VALIDATION.md) | Detailed timing, provenance, and recovery checks. |
-| [Security and Privacy](SECURITY.md) | Trust boundaries, resource limits, retention, and exports. |
-| [Model Catalogue Policy](MODEL-CATALOGUE.md) | Source evidence, update procedures, and stale entries. |
-| [Graphical Setup](GRAPHICAL-SETUP.md) | Launcher, dependency setup, and recovery. |
+I, Ahmet Rida, maintain these guides for people testing, building and reviewing Meridian. Start with the file you have. The Windows packages are unsigned development builds. Keep your security protections enabled.
+
+## Choose Your Starting Point
+
+| If You Have | Start Here | What Opens |
+| --- | --- | --- |
+| A Windows setup file | [Windows Installer](WINDOWS-INSTALLER.md) | Desktop app with your ordinary profile |
+| A ZIP containing `Meridian.exe` | [Windows Test ZIP](WINDOWS-TEST.md) | Desktop app with a separate test profile |
+| A ZIP containing `Launch LocalInferenceLab.exe` | [Windows Browser Launcher](GRAPHICAL-SETUP.md) | Local browser workspace |
+| A source checkout | [Desktop Build](DESKTOP.md) or [Browser Workspace](WORKSPACE.md) | The interface you choose |
+
+Before sharing a result, read [Security And Privacy](SECURITY.md). For setup help, [email me](mailto:support@ahmetrida.com). Use [GitHub Security](https://github.com/ahmetrida/milab/security/advisories/new) for a private vulnerability report.
+
+## Understand The Results
+
+- [Platform Support](SUPPORT.md) and [Release Readiness](release/READINESS.md) distinguish tested workflows from open checks.
+- [Architecture And Measurements](ARCHITECTURE.md) explains grading, timing, storage and comparisons.
+- [Model Catalogue](MODEL-CATALOGUE.md) explains downloads and hardware estimates.
+- [Benchmark Variability](validation/BENCHMARK-VARIABILITY.md) shows why the same workload can give different timings.
+
+## Build And Test
+
+- [Contributing](CONTRIBUTING.md) and [Browser Design](design/PHASE-3.md)
+- [Windows CLI Diagnostics](WINDOWS-VALIDATION.md)
+- [Browser Launcher Checklist](release/WINDOWS-CHECKLIST.md) and [Private Results Form](release/WINDOWS-RESULTS.md)
+
+## Earlier Validation Records
+
+Each record covers the build and conditions described in it.
+
+- [Browser Workspace](validation/WORKSPACE-VALIDATION.md)
+- [Model Downloads And Launcher](validation/PHASE-4-VALIDATION.md)
+- [V1 Scoring And Exports](validation/V1-VALIDATION.md)

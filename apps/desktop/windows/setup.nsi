@@ -31,10 +31,10 @@ BrandingText "Meridian Inference Lab  ${VERSION}"
 !define MUI_UNICON "meridian.ico"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Install Meridian Inference Lab"
-!define MUI_WELCOMEPAGE_TEXT "Setup installs Meridian ${VERSION} for your Windows account and creates a Start menu shortcut.$\r$\n$\r$\nThis unsigned installer does not install Ollama, download a model or start a benchmark. It uses your normal Meridian history. Close Meridian and back up your profile before continuing.$\r$\n$\r$\nInstall location:$\r$\n${ROOT}"
+!define MUI_WELCOMEPAGE_TEXT "I, Ahmet Rida, provide this test build for your Windows account. Setup creates a Start menu shortcut.$\r$\n$\r$\nThis unsigned installer does not install Ollama, download a model or start a benchmark. It uses your normal Meridian history. Close Meridian and back up your profile before continuing.$\r$\n$\r$\nInstall location:$\r$\n${ROOT}"
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_LICENSEPAGE_CHECKBOX
-!define MUI_LICENSEPAGE_TEXT_TOP "Review the Windows component conditions and the MIT licence. Connecting to Ollama requires a separate decision in Meridian."
+!define MUI_LICENSEPAGE_TEXT_TOP "Read the Windows component conditions and MIT licence. You decide separately whether to connect to Ollama."
 !insertmacro MUI_PAGE_LICENSE "conditions.txt"
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TEXT "Open Meridian Inference Lab from the Start menu. Read the local guides in the install folder before you connect to Ollama.$\r$\n$\r$\nTo remove the program, use Windows Settings > Apps > Installed apps. Your history, preferences, exports and models stay on the device."

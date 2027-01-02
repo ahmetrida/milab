@@ -1,5 +1,7 @@
 # Contributing
 
+I, Ahmet Rida, welcome focused fixes and reproducible test reports. Please explain what changed for the person using Meridian. For security concerns, [contact me privately](SECURITY.md#reporting).
+
 ## Set Up the Project
 
 Use Python 3.11 or later. From the repository root, install the app with its browser dependencies and run the test suite.

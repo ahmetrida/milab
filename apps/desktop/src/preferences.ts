@@ -2,7 +2,7 @@ import type { Settings, Theme } from './contracts'
 
 export const preferenceKey = 'meridian.desktop.preferences.v1'
 // A new terms revision must not reuse acceptance of the previous text.
-const agreementRevision = 2
+const agreementRevision = 3
 export const agreementVersion = `local-${agreementRevision}`
 export const agreementLabel = `Desktop terms · Revision ${agreementRevision}`
 export const defaults: Settings = {

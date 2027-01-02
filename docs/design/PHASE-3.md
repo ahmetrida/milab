@@ -1,5 +1,7 @@
 # Browser Design Record
 
+I, Ahmet Rida, keep this record for the original browser workspace. For the native interface, see [Desktop Development](../DESKTOP.md).
+
 The browser workspace uses the Petrol Teal design system.
 
 [Design Study](phase-3-screens.html) · [Design Tokens](../../src/localinferencelab/workspace/static/tokens.css) · [Component Styles](../../src/localinferencelab/workspace/static/screens.css) · [Early Design Study](../history/DESIGN-STUDY-01.html)

@@ -143,9 +143,9 @@ def source_locations(components, lock: Path):
     lines = ["Meridian Inference Lab", "https://github.com/ahmetrida/milab",
              "See BUILD.txt for this source revision and THIRD-PARTY-NOTICES.txt for licences.", "",
              "Mozilla Public License 2.0 source availability",
-             "These libraries are used without modification. The source archives below are",
+             "I, Ahmet Rida, use these libraries without modification. The source archives below are",
              "available under the MPL 2.0. SHA-256 values come from the project's Cargo.lock.",
-             "If a link fails, contact the maintainer through the project repository.", ""]
+             "If a source link fails, email me at support@ahmetrida.com with the name and version.", ""]
     for item in sorted(components, key=lambda c: c["bom-ref"]):
         if not any("MPL-2.0" in lic["license"]["name"] for lic in item.get("licenses", [])):
             continue
@@ -236,7 +236,7 @@ def collect(destination: Path, target: str, *, compiler_notice: Path | None = No
            "components": sorted(components, key=lambda c: c["bom-ref"])}
     (destination / "build-inputs.cdx.json").write_text(json.dumps(bom, indent=2) + "\n", encoding="utf-8")
     with (destination / "THIRD-PARTY-NOTICES.txt").open("w", encoding="utf-8") as output:
-        output.write("Notices supplied with the target Rust graph, frontend dependencies, fonts, "
+        output.write("I, Ahmet Rida, include these notices for the target Rust graph, frontend dependencies, fonts, "
                      "Python and the worker bootloader. Some tools only run during the build. "
                      "See build-inputs.cdx.json for declared licences.\n\n")
         output.write(f"Build interpreter libraries: {ssl.OPENSSL_VERSION}, SQLite {sqlite3.sqlite_version}.\n"

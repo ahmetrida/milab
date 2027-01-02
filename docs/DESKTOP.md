@@ -1,6 +1,6 @@
-# Meridian desktop development
+# Meridian Desktop Development
 
-The desktop application combines a Svelte 5 interface, a Tauri 2 host and the same Python benchmark engine as the CLI and browser workspace. Its packaged worker communicates over private pipes. The Windows compatibility launcher opens the browser workspace and has a separate build.
+I, Ahmet Rida, use the same Python benchmark engine in the desktop app, command line and browser workspace. The desktop combines a Svelte 5 interface with a Tauri 2 host. Its packaged worker communicates over private pipes. The Windows compatibility launcher opens the browser workspace and has a separate build.
 
 ## Before you start
 
@@ -128,7 +128,11 @@ Closing the window asks before stopping owned work or discarding an unsaved cust
 
 [Windows test steps](WINDOWS-TEST.md) cover the separate unsigned development ZIP. The desktop workflow builds it only for same-repository pull requests with a head branch beginning `build/windows-validation`. The additional Windows host enables the `windows-validation` Cargo feature. Tauri uses a separate application identifier for WebView2 and single-instance handling. The worker receives a fixed test subdirectory of local app data. Missing or redirected test directories cannot fall back to ordinary history.
 
-The Windows runner opens the extracted ZIP, checks the worker, reopens a saved comparison and verifies recovery. It then rebuilds the ordinary host without the validation feature and compiles a [per-user installer](WINDOWS-INSTALLER.md) with a checksum-pinned copy of NSIS. It verifies installation, refusal to overwrite, startup, uninstall, preserved history and reinstallation on that disposable runner. Physical Windows acceptance, public distribution and signing remain separate decisions.
+The test ZIP requires a separate review of the Windows component conditions before the native host accepts any worker, report or external link request. Declining closes the app. A successful decision writes the SHA-256 of the reviewed `01-terms.txt` under `%LOCALAPPDATA%\MeridianValidation`. Only this revision can reopen the test profile without another prompt. The file is local state. It cannot authenticate a person or prove legal consent.
+
+The ordinary installer presents the conditions during setup. Neither package grants permission to contact Ollama at this step. Both connection checkboxes start clear for revision 3. Only a successful connection records that revision. See [Security And Privacy](SECURITY.md) for what is stored.
+
+The Windows runner declines the first-use review, checks that the test profile stayed closed and then accepts on a fresh launch. It checks the stored revision, opens the extracted app, checks the worker, reopens a saved comparison and verifies recovery. It then rebuilds the ordinary host without the validation feature and compiles a [per-user installer](WINDOWS-INSTALLER.md) with a checksum-pinned copy of NSIS. It verifies installation, refusal to overwrite, startup, uninstall, preserved history and reinstallation on that disposable runner. Physical Windows acceptance, public distribution and signing remain separate decisions.
 
 The workflow retains the installer candidate, the test ZIP and an executable-free review archive for 14 days. `ARTIFACTS.sha256` covers both binaries. `SHA256SUMS.txt` covers each payload before installation. NSIS generates a separate uninstaller. An Actions artifact is a test output, not a published release.
 
@@ -232,7 +236,9 @@ The download display estimates time from observed changes in layer bytes over se
 
 ## Review the notices for a build
 
-All eight documents are available in setup, model download review and **Settings → About Meridian**. Opening a document never grants consent. Use **Done** or Escape to return to the originating control. An external site opens only when you choose its link. Use [GitHub Security](https://github.com/ahmetrida/milab/security) for private reports.
+All eight documents are available during connection setup, model download review and **Settings → About Meridian**. Opening a document never grants consent. Use **Done** or Escape to return to the originating control. An external site opens only when you choose its link. Use [GitHub Security](https://github.com/ahmetrida/milab/security) for private reports.
+
+When you change the terms or usage conditions, increment `agreementRevision` in `apps/desktop/src/preferences.ts` and test earlier preferences. From `apps/desktop`, run `node windows/documents.mjs NEW_FOLDER` with a new directory. Review each text and any altered third-party material against its source. Update `windows/document-hashes.txt` only after review. The first hash also identifies the Windows component review. Restore the exact third-party texts if the change was accidental.
 
 The Windows packaging step associates build inputs in `build-inputs.cdx.json` with entries in `THIRD-PARTY-NOTICES.txt`. It uses package notices first. For a missing notice, `apps/desktop/windows/inventory.py` requires a reviewed match for that exact version. On dependency updates, check the archive, publisher, revision and licence before updating any matching text or digest. A build input may be a tool used only during compilation.
 

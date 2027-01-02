@@ -113,7 +113,7 @@ def build(stage: Path, head: str, *, compiler_notice: Path | None = None):
     (stage / "BUILD.txt").write_text(
         f"Meridian Inference Lab - {description}\n"
         "Unsigned. For validation only. Keep Windows security protections enabled.\n"
-        "See START-HERE.md for checks, profile locations and limitations.\n\n"
+        "I, Ahmet Rida, provide this build for testing. Read START-HERE.md for checks, profile locations and limitations.\n\n"
         f"Source https://github.com/ahmetrida/milab/commit/{head}\n"
         f"Tested checkout {checkout}\nTested tree {tree}\nTarget {TARGET}\n"
         f"Build https://github.com/ahmetrida/milab/actions/runs/{os.environ['GITHUB_RUN_ID']}\n",

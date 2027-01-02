@@ -8,6 +8,7 @@ mod reports;
 mod supervisor;
 #[cfg(any(test, all(windows, feature = "windows-validation")))]
 mod validation;
+mod windows_terms;
 
 use files::Resource;
 use lifecycle::{Action, Close, Lifecycle};
@@ -22,6 +23,7 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 struct Session {
     host: Arc<Supervisor>,
     lifecycle: Lifecycle,
+    review: windows_terms::Review,
 }
 
 fn bundled(url: &tauri::Url) -> bool {
@@ -43,7 +45,7 @@ fn navigation(url: &tauri::Url) -> bool {
     bundled(url) || url.as_str() == "about:srcdoc"
 }
 
-fn validate(window: &WebviewWindow) -> Result<(), Failure> {
+fn validate_origin(window: &WebviewWindow) -> Result<(), Failure> {
     if window.label() != "main" || !window.url().is_ok_and(|url| bundled(&url)) {
         return Err(Failure::new(
             Kind::Request,
@@ -51,6 +53,28 @@ fn validate(window: &WebviewWindow) -> Result<(), Failure> {
         ));
     }
     Ok(())
+}
+
+fn validate(window: &WebviewWindow) -> Result<(), Failure> {
+    validate_origin(window)?;
+    window.state::<Session>().review.require_ready()
+}
+
+#[tauri::command]
+async fn review_package(
+    window: WebviewWindow,
+    state: State<'_, Session>,
+    decision: windows_terms::Decision,
+) -> Result<Option<&'static str>, Failure> {
+    validate_origin(&window)?;
+    let close = matches!(decision, windows_terms::Decision::Decline);
+    let revision = state.review.decide(decision)?;
+    if close {
+        window
+            .close()
+            .map_err(|_| Failure::new(Kind::Request, "Close this window to leave Meridian."))?;
+    }
+    Ok(revision)
 }
 
 async fn dispatch(host: Arc<Supervisor>, request: Request) -> Result<Value, Failure> {
@@ -226,6 +250,7 @@ fn main() {
             app.manage(Session {
                 host: Arc::new(Supervisor::new(root)),
                 lifecycle: Lifecycle::default(),
+                review: windows_terms::Review::new(),
             });
             Ok(())
         })
@@ -237,6 +262,7 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            review_package,
             request,
             preview_report,
             save_report,

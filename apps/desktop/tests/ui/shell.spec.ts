@@ -63,6 +63,57 @@ test('labels the isolated Windows test build throughout setup and navigation', a
   let session: Awaited<ReturnType<typeof launch>> | undefined
   try {
     session = await launch(page, profile, true)
+    const title = page.getByRole('heading', { name: 'Windows component conditions' })
+    await expect(title).toBeFocused()
+    await page.keyboard.press('Tab')
+    const terms = page.getByRole('region', { name: 'Windows conditions' })
+    await expect(terms).toBeFocused()
+    await terms.press('End')
+    await expect
+      .poll(() => terms.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight))
+      .toBeLessThanOrEqual(2)
+    await page.keyboard.press('Tab')
+    const checkbox = page.getByRole('checkbox', { name: 'I agree to the Windows component conditions' })
+    const accept = page.getByRole('button', { name: 'Accept and continue' })
+    await expect(checkbox).toBeFocused()
+    await expect(checkbox).not.toBeChecked()
+    await expect(accept).toBeDisabled()
+    await expect(page.locator('#rail')).toHaveCount(0)
+    await expect(page.locator('pre')).toContainText('This program is linked with and uses Microsoft')
+    await page.getByRole('button', { name: 'Decline and close' }).press('Enter')
+    await expect.poll(() => session?.review.decisions).toEqual(['inspect', 'decline'])
+    expect(session.review.accepted).toBe(false)
+    await page.reload()
+    await expect(checkbox).not.toBeChecked()
+    session.review.fail = true
+    await checkbox.press('Space')
+    await accept.press('Enter')
+    await expect(page.getByRole('alert')).toContainText('Could not save')
+    await expect(checkbox).not.toBeChecked()
+    await expect(accept).toBeDisabled()
+    expect(session.review.beforeAcceptance).toEqual([])
+    session.review.fail = false
+    await checkbox.press('Space')
+    await accept.press('Enter')
+    await expect(page.locator('#routeTitle')).toContainText('Overview')
+    await page.reload()
+    await expect(page.locator('#routeTitle')).toContainText('Overview')
+    await expect(title).toHaveCount(0)
+    expect(session.review.beforeAcceptance).toEqual([])
+    expect(session.review.decisions).toEqual([
+      'inspect',
+      'decline',
+      'inspect',
+      'accept',
+      'accept',
+      'inspect'
+    ])
+    await page.locator('main').getByRole('button', { name: 'Connect Ollama' }).click()
+    const consent = page.getByRole('dialog').getByRole('checkbox')
+    await expect(consent).toHaveCount(2)
+    await expect(consent.first()).not.toBeChecked()
+    await expect(consent.last()).not.toBeChecked()
+    await page.keyboard.press('Escape')
     const label = page.getByText('Windows test build', { exact: true })
     await expect(label).toBeVisible()
     await expect(page).toHaveTitle(/Windows test build/)

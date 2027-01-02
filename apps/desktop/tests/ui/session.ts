@@ -37,11 +37,34 @@ export async function launch(page: Page, profile: string, windowsValidation = fa
   const reports: { format: string; content: string }[] = []
   const picker = { next: 'save' as 'save' | 'cancel' | 'fail' }
   const drafts: boolean[] = []
+  const review = {
+    accepted: false,
+    fail: false,
+    decisions: [] as string[],
+    beforeAcceptance: [] as string[]
+  }
   let sequence = 0
   const exited = once(child, 'exit')
   child.stderr.resume()
   page.on('pageerror', (err) => errors.push(err.message))
   await page.exposeFunction('testInvoke', async (command: string, params: Record<string, unknown>) => {
+    if (command === 'review_package') {
+      const decision = params.decision as { choice: string; revision?: string }
+      const revision = 'a'.repeat(64)
+      const { choice } = decision
+      review.decisions.push(choice)
+      if (choice === 'inspect') return windowsValidation && !review.accepted ? revision : null
+      if (!windowsValidation) throw Error('Unexpected portable decision')
+      if (choice === 'decline') return null
+      if (choice !== 'accept' || decision.revision !== revision) throw Error('Wrong revision')
+      if (review.fail) throw { kind: 'file', message: 'Could not save this decision.' }
+      review.accepted = true
+      return null
+    }
+    if (windowsValidation && !review.accepted) {
+      review.beforeAcceptance.push(command)
+      throw Error('The review must precede desktop commands')
+    }
     let request
     if (command === 'draft') {
       if (typeof params.present !== 'boolean' || Object.keys(params).length !== 1)
@@ -110,7 +133,7 @@ export async function launch(page: Page, profile: string, windowsValidation = fa
       clearTimeout(timeout)
     }
   }
-  return { errors, network, reports, picker, drafts, close }
+  return { errors, network, reports, picker, drafts, review, close }
 }
 
 type Session = Awaited<ReturnType<typeof launch>>

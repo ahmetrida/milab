@@ -1,5 +1,7 @@
 # Browser Workspace Validation
 
+I, Ahmet Rida, keep these browser results separate from the desktop app. A successful browser test cannot verify the installer or its Windows profile.
+
 ## Automated Checks
 
 The local suite passed 35 tests, including workspace fixtures for exact host validation, origin and session-token enforcement, confirmed deletion, escaped report content, all export formats, job submission, and active-run polling. Fixtures are not hardware measurements.

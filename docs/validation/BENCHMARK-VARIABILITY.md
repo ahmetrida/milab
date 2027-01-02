@@ -1,8 +1,10 @@
 # Benchmark Variability and Open Limits
 
+I, Ahmet Rida, include the individual timings so you can see how much repeated trials varied. Use these measurements only for the workload, build and environment recorded here.
+
 ## Observed Linux CPU Run
 
-This was real inference against Ollama 0.40.25, with cloud inference disabled. Network isolation was not tested. The fixture suite is separate from these measurements. The cloud Linux x86-64 machine exposed three logical CPUs in a shared cloud environment. Ollama reported 100% CPU placement. No Windows or GPU result has been collected.
+This was real inference against Ollama 0.40.25, with cloud inference disabled. Network isolation was not tested. The fixture suite is separate from these measurements. The cloud Linux x86-64 machine exposed three logical CPUs in a shared cloud environment. Ollama reported 100% CPU placement. This experiment covered a Linux CPU only.
 
 Build `54f864e` ran `smollm2:135m`, F16, digest `9077fe9d2ae1a4a41a868836b56b8163731a8fe16621397028c2c76f838c6907`. Quick Check V1 used one warm-up and three measured repeats per prompt, context 2048, output cap 128, temperature 0 and seed 0. Each prompt repeated in place. The model digest matched before and after. Measurements exclude warm-ups.
 
