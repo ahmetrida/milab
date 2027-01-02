@@ -108,12 +108,18 @@ def loader_notices(packages):
     return files
 
 
+_CPYTHON_EXTRA = DESKTOP / "windows/notices/CPython-3.14.11-acknowledgements.txt"
+_CPYTHON_EXTRA_SHA256 = "199c5dd4d90f656feeb6f8fca37326744733ae619ecf9c8c86626055948d7964"
 _OPENSSL_LICENCE = "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
-_RUNTIME_DLLS = {"python312.dll", "sqlite3.dll", "libffi-8.dll", "libcrypto-3.dll", "libssl-3.dll"}
+_RUNTIME_DLLS = {"python314.dll", "sqlite3.dll", "libffi-8.dll", "libcrypto-3.dll", "libssl-3.dll"}
 
 
 def check_runtime(worker: Path, python_licence: Path):
     """Stop when a runtime file or Windows redistribution notice changes."""
+    # Review linked runtimes together with the Windows interpreter before changing the pin.
+    versions = (platform.python_version(), ssl.OPENSSL_VERSION.split()[1], sqlite3.sqlite_version)
+    if versions != ("3.14.11", "3.5.10", "3.50.4"):
+        raise ValueError(f"Review the Windows Python, OpenSSL and SQLite versions: {versions}")
     dlls = [f.name.lower() for f in worker.rglob("*") if f.suffix.lower() == ".dll"]
     if sorted(dlls) != sorted(_RUNTIME_DLLS):
         raise ValueError(f"Review the Windows runtime inventory: {sorted(dlls)}")
@@ -121,9 +127,11 @@ def check_runtime(worker: Path, python_licence: Path):
     licence = python_licence.read_text(encoding="utf-8")
     if notice.read_text(encoding="utf-8").strip() not in licence or "libffi - Copyright" not in licence:
         raise ValueError("Check CPython's Windows conditions and libffi licence against the desktop text.")
+    if sha256(_CPYTHON_EXTRA.read_text(encoding="utf-8").encode()).hexdigest() != _CPYTHON_EXTRA_SHA256:
+        raise ValueError("Review the CPython component notices.")
     openssl = DESKTOP / "windows/notices/OpenSSL-LICENSE.txt"
     text = openssl.read_text(encoding="utf-8")
-    if ssl.OPENSSL_VERSION_INFO[0] != 3 or sha256(text.encode()).hexdigest() != _OPENSSL_LICENCE:
+    if sha256(text.encode()).hexdigest() != _OPENSSL_LICENCE:
         raise ValueError("Review the OpenSSL version and its licence.")
     return openssl
 
@@ -151,6 +159,8 @@ def source_locations(components, lock: Path):
               "build/native/x64/WebView2LoaderStatic.lib", "SHA-256 " + _LOADER_SHA256, "",
               "Runtime and packaging sources",
               f"https://www.python.org/ftp/python/{platform.python_version()}/",
+              "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip.spdx.json",
+              "https://docs.python.org/release/3.14.11/license.html",
               f"https://github.com/openssl/openssl/tree/openssl-{ssl.OPENSSL_VERSION.split()[1]}",
               "https://www.sqlite.org/copyright.html", "https://github.com/libffi/libffi",
               "https://pyinstaller.org/en/stable/license.html", ""]
@@ -202,11 +212,11 @@ def collect(destination: Path, target: str, *, compiler_notice: Path | None = No
     licence = Path(sys.base_prefix) / "LICENSE.txt"
     if not licence.is_file():
         licence = Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"
-    record("python", "CPython", platform.python_version(), "Python Software Foundation", [licence])
+    record("python", "CPython", platform.python_version(), "Python Software Foundation", [licence, _CPYTHON_EXTRA])
     openssl = check_runtime(destination / "resources/worker", licence)
     record("runtime", "OpenSSL", ssl.OPENSSL_VERSION.split()[1], "Apache-2.0", [openssl])
     record("runtime", "SQLite", sqlite3.sqlite_version, "Public domain", [])
-    record("runtime", "libffi", "CPython-bundled", "MIT", [licence])
+    record("runtime", "libffi", "3.4.4", "MIT", [licence])
     if compiler_notice:
         record("packager", "NSIS", "3.13", "Zlib", [compiler_notice])
     builder = distribution("pyinstaller")

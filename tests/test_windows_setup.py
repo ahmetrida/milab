@@ -71,20 +71,29 @@ class WindowsSetup(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "changed WebView2"):
                     inventory.loader_notices(packages)
 
-    def test_runtime_list_is_case_insensitive_and_closed(self):
+    @patch.object(inventory.platform, "python_version", return_value="3.14.11")
+    @patch.object(inventory.ssl, "OPENSSL_VERSION", "OpenSSL 3.5.10 1 Dec 2026")
+    @patch.object(inventory.sqlite3, "sqlite_version", "3.50.4")
+    def test_runtime_list_is_case_insensitive_and_closed(self, python_version):
         remove = ["api-ms-win-test.dll", "VCRUNTIME140_1.DLL", "VCRUNTIME140.dll", "ucrtbase.dll"]
-        wanted = ["python312.dll", "libcrypto-3.dll", "libssl-3.dll", "sqlite3.dll", "libffi-8.dll"]
+        wanted = ["python314.dll", "libcrypto-3.dll", "libssl-3.dll", "sqlite3.dll", "libffi-8.dll"]
         self.assertEqual(windows_system_files("", remove + wanted), set(remove))
         for file in wanted:
             (self.payload / file).touch()
         licence = self.work / "licence"
         terms = (installer.WINDOWS / "notices/python-windows-conditions.txt").read_text()
         licence.write_text(terms + "libffi - Copyright\n")
-        with patch.object(inventory.ssl, "OPENSSL_VERSION_INFO", (3, 0, 16)):
-            self.assertTrue(inventory.check_runtime(self.payload, licence).is_file())
-            licence.write_text("Changed")
-            with self.assertRaisesRegex(ValueError, "conditions"):
+        self.assertTrue(inventory.check_runtime(self.payload, licence).is_file())
+        with patch.object(inventory.ssl, "OPENSSL_VERSION", "OpenSSL 3.0.16 11 Feb 2025"):
+            with self.assertRaisesRegex(ValueError, "versions"):
                 inventory.check_runtime(self.payload, licence)
+        python_version.return_value = "3.12.10"
+        with self.assertRaisesRegex(ValueError, "versions"):
+            inventory.check_runtime(self.payload, licence)
+        python_version.return_value = "3.14.11"
+        licence.write_text("Changed")
+        with self.assertRaisesRegex(ValueError, "conditions"):
+            inventory.check_runtime(self.payload, licence)
         (self.payload / remove[0]).touch()
         with self.assertRaisesRegex(ValueError, "inventory"):
             inventory.check_runtime(self.payload, licence)

@@ -24,8 +24,10 @@ def windows_system_files(_folder, names):
 
 
 def build() -> None:
-    if sys.version_info[:2] != (3, 12):
-        raise SystemExit("Build the worker in a Python 3.12 environment.")
+    required = (3, 14, 11) if sys.platform == "win32" else (3, 12)
+    if sys.version_info[:len(required)] != required:
+        version = ".".join(map(str, required))
+        raise SystemExit(f"Build the worker in a Python {version} environment.")
     if DEST.is_symlink() or (DEST.exists() and not (DEST / MARKER).is_file()):
         raise SystemExit("Worker destination contains unknown files. Choose a clean checkout.")
     DEST.parent.mkdir(parents=True, exist_ok=True)
