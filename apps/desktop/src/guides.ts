@@ -160,7 +160,7 @@ export const guides = [
     steps: [
       [
         'Identify the build',
-        'Check who supplied the files. Project releases and independently built packages can differ. For a project release, review the project’s release notes, supported platforms and package details.',
+        'I, Ahmet Rida, publish project information at github.com/ahmetrida/milab. Check the source revision, supported platform and package details. Independently built copies can differ.',
         'releases'
       ],
       [
@@ -174,7 +174,7 @@ export const guides = [
       ],
       [
         'Open the application',
-        'Keep the worker and resources in the same package. Use a new folder for each test build. Back up your closed profile before switching versions. If a file is missing or changed, stop and obtain a clean copy. Check database compatibility before going back to an earlier build.',
+        'Keep the worker and resources together. Back up your closed profile before changing versions. Extract each Windows test ZIP into a new folder. Review the Windows component conditions before opening test history. You can decline and close without connecting to Ollama.',
         'package'
       ]
     ]

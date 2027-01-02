@@ -99,6 +99,7 @@ jobs:
         if: steps.portable.outcome == 'success'
         env:
           SOURCE_COMMIT: ${{ github.event.pull_request.head.sha }}
+          MERIDIAN_RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: python apps/desktop/windows/portable.py
       - name: Build the ordinary desktop without the test profile
         id: standard

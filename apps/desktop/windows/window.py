@@ -3,6 +3,7 @@
 from contextlib import closing
 import ctypes
 from ctypes import wintypes
+from hashlib import sha256
 import os
 from pathlib import Path
 import sqlite3
@@ -58,7 +59,9 @@ def reached(path: Path, key: str | None):
         return False
 
 
-def launch(exe: Path, home: Path, history: Path, key=None, *, validation=True):
+def launch(exe: Path, home: Path, history: Path, key=None, *, validation=True, review=None):
+    if review and (not validation or history.exists() or review not in {"decline", "accept"}):
+        raise ValueError("The package review requires a fresh disposable test profile.")
     env = {**os.environ, "LOCALAPPDATA": str(home)}
     app = subprocess.Popen([str(exe)], env=env, cwd=home)
     try:
@@ -67,6 +70,19 @@ def launch(exe: Path, home: Path, history: Path, key=None, *, validation=True):
             if app.poll() is not None:
                 raise RuntimeError(f"Test window exited before opening history ({app.returncode}).")
             handle = window(app.pid, validation)
+            if handle and review:
+                if history.exists():
+                    raise RuntimeError("The test opened history before review.")
+                script = Path(__file__).with_name("review.ps1")
+                subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-File", str(script),
+                                "-Handle", str(handle), "-ProcessId", str(app.pid), "-Choice", review],
+                               check=True, timeout=60, env=env)
+                if review == "decline":
+                    if app.wait(timeout=25) != 0 or history.parents[1].exists():
+                        raise RuntimeError("Declining must close without opening the test profile.")
+                    return
+                review = None
+                deadline = monotonic() + 75
             if handle and reached(history, key):
                 if key is None:
                     subprocess.run([str(exe)], cwd=home, env=env, check=True, timeout=20)
@@ -94,7 +110,13 @@ def exercise(bundle: Path, work: Path):
     untouched = original.read_bytes()
     profile = home / "MeridianValidation/LocalInferenceLab/history.sqlite3"
     exe = bundle / "Meridian.exe"
-    launch(exe, home, profile)
+    launch(exe, home, profile, review="decline")
+    launch(exe, home, profile, review="accept")
+    revision = sha256((bundle / "documents/01-terms.txt").read_bytes()).hexdigest()
+    receipt = profile.parents[1] / f"windows-terms-{revision}.txt"
+    if receipt.read_text(encoding="ascii") != revision:
+        raise ValueError("Expected the tested conditions revision in the isolated profile.")
+    print("Windows terms review declined without history, then recorded the accepted revision.", flush=True)
     print("Extracted Windows executable opened a fresh profile, focused the first window and closed.", flush=True)
     # Use the extracted worker and the host's test profile. Keep both windows closed
     # while preparing the offline comparison so the two sessions never overlap.

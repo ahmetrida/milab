@@ -1,5 +1,7 @@
 # Windows launcher validation for v1.0
 
+I, Ahmet Rida, ask you to keep a separate record for each build. Please report only what you observed. Stop if Windows warns or the test would put existing data at risk.
+
 Use this checklist for the **browser workspace** opened by `Launch LocalInferenceLab.exe`. If you have `Meridian.exe`, use the [desktop test guide](../WINDOWS-TEST.md) instead. The two builds have different setup steps and history locations.
 
 ## Before testing

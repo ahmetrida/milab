@@ -1,6 +1,20 @@
-# v1.0 release readiness
+# Meridian Release Readiness
 
-Meridian is in development. Windows release validation is still open. Record results for a specific build using the [launcher checklist](WINDOWS-CHECKLIST.md) and [blank results form](WINDOWS-RESULTS.md). The [native desktop test](../WINDOWS-TEST.md) uses a separate executable and profile. Keep the evidence for each build separate.
+I, Ahmet Rida, provide the Windows installer and test ZIP for evaluation. I have not published a stable Windows release. The native desktop app and the browser launcher have different setup paths. A result for one cannot establish that the other works.
+
+## Native Desktop
+
+| Check | Evidence |
+| --- | --- |
+| My Windows walkthrough | I tested an earlier ZIP on Windows 11 with local Ollama. All nine answers qualified at the longer output limit. None qualified at one token. The app withheld differences and kept the cancelled run and saved comparison after reopening. |
+| Automated checks | [Desktop Checks](https://github.com/ahmetrida/milab/actions/workflows/desktop.yml) run on Windows, Linux and macOS. The [installer validation in PR #19](https://github.com/ahmetrida/milab/pull/19) exercised installation, removal, retained history and reinstallation on a hosted Windows machine. |
+| Before distribution | Verify the exact [installer](../WINDOWS-INSTALLER.md) and [portable ZIP](../WINDOWS-TEST.md), their conditions, inventories, checksums and source links. Check keyboard access, zoom, Narrator and restart on a physical PC. A signed source commit does not sign a Windows binary. |
+
+Keep per-build evidence private until it has been checked for identifying details. Use [Platform Support](../SUPPORT.md) for limits and contact information.
+
+## Browser Launcher
+
+Use the [launcher checklist](WINDOWS-CHECKLIST.md) and a private copy of the [results form](WINDOWS-RESULTS.md) for the browser launcher only.
 
 ## Earlier CLI and browser checks
 
@@ -12,7 +26,7 @@ Meridian is in development. Windows release validation is still open. Record res
 - The tested Python dependencies passed `pip check`. The advisory scan found no known vulnerabilities in those versions. Export fixtures cover private model identities, unknown fields, CSV formula neutralisation, and escaped HTML.
 - Chromium checked eight views in both themes at a 640 CSS-pixel viewport, equivalent in width to a 1,280-pixel window at 200% zoom. Keyboard focus, skip links, and keyboard access to the comparison table passed. Windows zoom and Narrator checks remain open.
 
-## Remaining Release Gates
+## Remaining Browser Launcher Checks
 
 - Complete the [Windows launcher checklist](WINDOWS-CHECKLIST.md) with two first-time testers using clean profiles. Check terminal-free setup, live GPU placement, download and benchmark cancellation, recovery, offline history and report exports.
 - Complete Windows keyboard, 200% zoom, contrast and Narrator checks in both themes. Save anonymised results and address any blocking defects.

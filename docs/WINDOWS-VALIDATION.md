@@ -1,5 +1,7 @@
 # Windows CLI Diagnostics
 
+I, Ahmet Rida, use this checklist to separate command-line evidence from desktop results. Run only the checks you have permission to perform. A benchmark can consume significant power, memory and disk space.
+
 Use the [Windows V1 Checklist](release/WINDOWS-CHECKLIST.md) for graphical setup and release validation. These optional CLI checks capture more detail on a Windows x64 computer with an Ollama-supported NVIDIA GPU. Keep exact device and driver details in private lab notes.
 
 ## Setup

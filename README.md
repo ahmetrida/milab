@@ -13,7 +13,7 @@
 
 <p align="center"><img src="docs/readme/svelte.svg" alt="Svelte 5" height="31">&ensp; <img src="docs/readme/tauri.svg" alt="Tauri 2" height="31">&ensp; <img src="docs/readme/rust.svg" alt="Rust Desktop" height="31">&ensp; <img src="docs/readme/license.svg" alt="License MIT" height="31"></p>
 
-<p align="center">Find a model that fits your computer, run repeatable tests and compare speed with answer quality.</p>
+<p align="center">I built Meridian to help you choose a local model, test it on your computer and compare speed with answer quality.</p>
 
 <p align="center"><sub><strong>In Development</strong> &ensp; Local AI is available for testing. Windows development builds are unsigned. Keep security protections enabled.</sub></p>
 
@@ -99,7 +99,7 @@ Open [Local Workspace](http://127.0.0.1:8765/). Keep it on this computer. Press 
 <details open>
 <summary><strong>Option B · Native Desktop</strong></summary>
 
-Follow the [Desktop Build Guide](docs/DESKTOP.md) for Windows, macOS or Linux. The desktop build needs Node.js 24, Rust and the Python version listed for your platform. The Windows [Desktop Test Guide](docs/WINDOWS-TEST.md) covers the separate test profile.
+Follow the [Desktop Build Guide](docs/DESKTOP.md) for Windows, macOS or Linux. The desktop build needs Node.js 24, Rust and the Python version listed for your platform. On Windows 11 x64, choose the [Installer](docs/WINDOWS-INSTALLER.md) for ordinary history or the [Test ZIP](docs/WINDOWS-TEST.md) for a separate profile. Both are unsigned. Read the Windows conditions before you proceed.
 
 </details>
 
@@ -133,11 +133,13 @@ Run `localinferencelab history --help` for comparison and export commands.
 
 ## License
 
-Distributed under the [MIT License](LICENSE). Third-party tools, fonts and model weights have separate terms.
+I, Ahmet Rida, provide Meridian under the [MIT License](LICENSE). Third-party tools, fonts, Windows components and model weights have separate terms.
 
 ## Contact
 
-**Meridian Inference Lab (MILab) · Built By [Ahmet Rida](https://ahmetrida.com)**<br>
+**[Ahmet Rida](https://ahmetrida.com) · Meridian Inference Lab (MILab)**<br>
 *Local Inference • Repeatable Benchmarks • Offline Reports*
+
+For security concerns, [Report A Vulnerability Privately](https://github.com/ahmetrida/milab/security/advisories/new). Keep private prompts, credentials and logs out of public issues.
 
 [Website · ahmetrida.com](https://ahmetrida.com) &nbsp;·&nbsp; [Contact · contact@ahmetrida.com](mailto:contact@ahmetrida.com) &nbsp;·&nbsp; [Support · support@ahmetrida.com](mailto:support@ahmetrida.com)

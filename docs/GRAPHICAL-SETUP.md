@@ -1,13 +1,15 @@
 # Graphical Setup and App Lifecycle
 
+I, Ahmet Rida, provide this launcher for the browser workspace. For the native desktop app, use the [Windows Installer](WINDOWS-INSTALLER.md) or the [Windows Test ZIP](WINDOWS-TEST.md). Keep Windows protections enabled and stop on a warning.
+
 ## Windows x64 Launcher
 
-Before switching builds, wait for active work to finish and choose **Stop Workspace** in the original launcher. Closing the browser tab leaves the service running. A new launcher can reuse that older service on port 8765. For the separate `Meridian.exe` test build, follow the [desktop test guide](WINDOWS-TEST.md).
+Before switching builds, wait for active work to finish and choose **Stop Workspace** in the original launcher. Closing the browser tab leaves the service running. A new launcher can reuse that older service on port 8765.
 
 1. Download the `lilab-windows-x64` ZIP from a passing Windows launcher workflow. Extract the whole ZIP into a local folder.
 2. Double-click **Launch LocalInferenceLab.exe**. If Python is missing, the launcher can open the official installer page. Install Python 3.11 or newer with Tcl/Tk, then reopen the launcher.
 3. Confirm app dependency installation on first launch. This installs into the current Windows account and requires internet access. The launcher opens the browser when the local service answers its health check.
-4. Open **Guided Setup**. If Ollama is missing, use **Get Ollama**, finish its graphical installer, and start Ollama from Windows. Return to LILab and select **Check Again**.
+4. Open **Guided Setup**. If Ollama is missing, use **Get Ollama**, finish its graphical installer, and start Ollama from Windows. Return to the workspace and select **Check Again**.
 5. Open **Model Finder**, choose a purpose, and confirm a model download. When Ollama confirms the reviewed digest, select **Run Quick Check**. Results stay in **History**.
 
 The bundle contains the native launcher and app source. It does not contain Python, Ollama, or model weights. The launcher is unsigned during development. Use the bundle from the project or the checked build. Follow Windows and organisation policy if Windows blocks an unsigned executable.

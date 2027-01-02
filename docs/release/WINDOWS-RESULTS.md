@@ -1,5 +1,7 @@
 # Windows launcher results
 
+I, Ahmet Rida, need only anonymised outcomes to investigate a problem. Keep this worksheet private and send a short summary without identifiers.
+
 Use one private copy per build for the [Windows launcher checklist](WINDOWS-CHECKLIST.md). Record only what you observed. Leave untested rows blank. A blank row provides no evidence of a pass.
 
 | Build and session | Value |

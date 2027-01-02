@@ -1,10 +1,12 @@
-# Meridian on Windows · Test a local benchmark
+# Meridian Inference Lab · Windows Test ZIP
 
-This unsigned x64 development build is for a short check on your own PC. It runs from an extracted folder and uses your existing Ollama installation. The test can briefly increase CPU, GPU and memory use. Save other work and avoid running another model at the same time. You do not need administrator access, a development toolchain or another model.
+I, Ahmet Rida, provide this unsigned build so you can test Meridian in a separate profile. You can open saved test results without running another benchmark. For a new run, save other work first. Inference can use substantial CPU, GPU and memory. You do not need administrator access or a development toolchain.
 
 Use Windows 11 x64 with WebView2 Runtime and the Microsoft Visual C++ v14 x64 runtime already present. The test ZIP uses its own profile. Do not install prerequisites or switch profiles just to perform a test. The [Windows Installer Guide](https://github.com/ahmetrida/milab/blob/main/docs/WINDOWS-INSTALLER.md) covers the ordinary app separately.
 
-Read the eight documents and the test package notices in the matching `Meridian-Windows-review.zip` before running the program. Check the review archive against its SHA-256 in the successful Windows job. These files are also included in the extracted app. Revision 2 asks for a new decision before connecting even if you previously accepted revision 1.
+Before opening the app, compare the SHA-256 of `Meridian-Windows-review.zip` with the successful Windows job. Read the eight documents and the notices in `test-zip`. **Stop on any security warning, unexpected administrator prompt or mismatch. Keep Windows protections enabled.**
+
+If you only want to inspect the new Windows review or reopen saved test history, skip to step 2. No model or connection is needed.
 
 ## 1. Check your existing model
 
@@ -19,7 +21,7 @@ Use **smollm2:135m** if listed. Otherwise **qwen3:4b** works for this check and 
 
 ## 2. Verify the ZIP before opening it
 
-1. Obtain **Meridian-Windows-x64-test.zip** from the matching successful **Desktop checks** run in [ahmetrida/milab](https://github.com/ahmetrida/milab/actions/workflows/desktop.yml). Sign in to GitHub if required. Confirm the branch and source revision with the maintainer. Use the SHA-256 value printed at the end of **Extract the portable ZIP and exercise a real Windows restart**. A copy supplied directly by the maintainer should have the same hash.
+1. Obtain **Meridian-Windows-x64-test.zip** from the matching successful **Desktop checks** run in [ahmetrida/milab](https://github.com/ahmetrida/milab/actions/workflows/desktop.yml). Sign in to GitHub if required. Match the branch and source revision to the build record. Use the SHA-256 value printed at the end of **Extract the portable ZIP and exercise a real Windows restart**. A copy I supply directly should have the same hash.
 2. In File Explorer, open the folder containing the ZIP. Click the address bar, type `powershell` and press **Enter**. This opens a normal PowerShell window in that folder.
 3. Paste this command and press **Enter**. It reads the ZIP and prints its file fingerprint.
 
@@ -29,6 +31,16 @@ Use **smollm2:135m** if listed. Otherwise **qwen3:4b** works for this check and 
 
 4. Compare all 64 characters with the expected hash. Capitalization does not matter. If you see a different hash or cannot verify the source, stop. A matching hash checks the downloaded bytes. It does not establish publisher identity or guarantee safety.
 5. Right-click the ZIP, choose **Extract All** and use a new, empty local folder. Keep the whole folder together, including **resources**. Open **Meridian.exe** in the extracted folder. If Windows warns or blocks it, stop and report the warning text. Keep SmartScreen, antivirus and other protections enabled. If WebView2 is missing, report the message before installing anything.
+
+### Review the Windows components
+
+Before opening test history for the first time, read **Windows component conditions**. Use Tab to focus the text and the arrow or Page Down keys to scroll through it. The checkbox starts clear.
+
+- **Decline and close** leaves your history closed. You can also close the window.
+- If you agree, check **I agree to the Windows component conditions** and select **Accept and continue**. The app records the accepted revision under `%LOCALAPPDATA%\MeridianValidation`. The file contains only a checksum. The app asks again when the terms change.
+- This decision opens the test profile. It does not connect to Ollama. On first connection, revision 3 requires a separate decision on both documents, even if you accepted an older revision.
+
+If the choice cannot be saved or read, leave the profile intact. Check free space and account access. Do not edit the acceptance file or delete the history folder.
 
 ### Optional offline check after an upgrade
 
@@ -69,6 +81,6 @@ Keep your history folder intact. If a start is refused, restore free space or fo
 
 ## What to report privately
 
-Send the Windows version, Ollama version, public model tag, the three counts for each Exact Check, whether the comparison was withheld and whether the cancelled count survived reopening. If blocked, send the step number and the warning text with personal information removed. Avoid sharing your full desktop, database, reports, serial numbers or private model names.
+For help, email me at [support@ahmetrida.com](mailto:support@ahmetrida.com). Include only the steps you tried. For benchmark issues, include the Windows and Ollama versions, public model tag, three counts for each Exact Check, comparison outcome and whether the cancelled count survived reopening. If blocked, send the step number and the warning text with personal information removed. Avoid sharing your full desktop, database, reports, serial numbers or private model names. Use [GitHub Security](https://github.com/ahmetrida/milab/security/advisories/new) for vulnerabilities.
 
 Test data stays under `%LOCALAPPDATA%\MeridianValidation\LocalInferenceLab`. The test window keeps its WebView2 data and preferences under `%LOCALAPPDATA%\com.ahmetrida.meridian.validation`. Reopening the same test build reuses these folders. The ordinary history folder is separate. Closing Meridian leaves the Ollama service and any model files under your control.

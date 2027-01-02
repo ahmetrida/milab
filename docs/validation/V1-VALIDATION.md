@@ -1,5 +1,7 @@
 # V1 Validation Record
 
+I, Ahmet Rida, keep this record for the earlier scoring and reporting workflow. The test counts below belong to that build. Check [Release Readiness](../release/READINESS.md) for newer evidence.
+
 ## Automated Tests
 
 The local suite passed 47 tests on the build used for this run. Regression cases covered cancellation and recovery, reviewed downloads, unloaded-model trials, exact-answer scoring, paired comparisons, runtime observations, and export redaction. Hosted CI runs fixtures on Windows, Linux, and macOS. Its Windows launcher job also checks the executable and installs the extracted app.

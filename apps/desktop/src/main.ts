@@ -1,5 +1,5 @@
 import { mount } from 'svelte'
-import App from './App.svelte'
+import Startup from './Startup.svelte'
 import './style.css'
 
-mount(App, { target: document.getElementById('app')! })
+mount(Startup, { target: document.getElementById('app')! })

@@ -1,6 +1,6 @@
 # Meridian Inference Lab · Windows Installer
 
-This unsigned Windows 11 x64 candidate installs the native desktop app for your account. It opens the ordinary Meridian profile. The portable ZIP labelled **Windows test build** uses a separate profile. The browser workspace launcher is a different program.
+I, Ahmet Rida, provide this unsigned Windows 11 x64 installer for testing. Choose it to use Meridian with your ordinary profile. For a separate history, use the ZIP labelled **Windows test build**. The browser launcher is a different program.
 
 **Stop on a security warning, an unexpected administrator prompt or a checksum mismatch.** Keep SmartScreen, antivirus and other protections enabled. A verified Git commit does not sign the executable.
 
@@ -23,7 +23,7 @@ Setup checks for [Microsoft Edge WebView2 Runtime](https://developer.microsoft.c
 1. Double-click the verified installer. Review the location and conditions. Continue only if you accept them. Expect a per-user install in `%LOCALAPPDATA%\Programs\Meridian Inference Lab` and one Start menu entry. Setup refuses to replace an existing folder.
 2. Start **Meridian Inference Lab** from Start. Look for Overview. The ordinary app should have no **Windows test build** banner. Stay disconnected for the first check.
 3. Open **Settings → About Meridian** using the keyboard. Check all eight documents are available offline. Open **General Terms and Conditions**, read the Windows conditions and press Escape. Check focus returns to its button.
-4. If you had accepted the previous terms, or if the profile is new, choose **Connect Ollama** to review revision 2. Both boxes should be clear. Choose **Not now**. You can review saved results without connecting.
+4. On a new profile or one with an earlier agreement, choose **Connect Ollama** to review revision 3. Both boxes should be clear. Choose **Not now**. You can review saved results without connecting.
 5. Close and reopen normally. Check that the profile has the expected history and that no operation resumes automatically.
 
 ## Data And Removal
@@ -34,4 +34,4 @@ To remove an installation, close Meridian and go to **Settings → Apps → Inst
 
 To change versions, verify the new package, back up the closed profile, uninstall the old program and then install the new one. Keep the previous installer and its corresponding backup until you have confirmed your records. Avoid opening a newer database in an older application.
 
-Report the Windows version, step and redacted error message. Keep local paths, user names, logs and history private. Use [GitHub Security](https://github.com/ahmetrida/milab/security) for sensitive issues.
+For setup help, email me at [support@ahmetrida.com](mailto:support@ahmetrida.com). Include the Windows version, step and redacted error. Keep local paths, user names, logs and history private. For a vulnerability, [contact me privately on GitHub](https://github.com/ahmetrida/milab/security/advisories/new).

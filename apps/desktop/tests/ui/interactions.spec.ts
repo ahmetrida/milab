@@ -364,13 +364,13 @@ test('a returning user can inspect revised terms offline before deciding', async
   await page.evaluate(() =>
     localStorage.setItem(
       'meridian.desktop.preferences.v1',
-      JSON.stringify({ accepted: 'local-1', theme: 'dark', completed: [1, 4] })
+      JSON.stringify({ accepted: 'local-2', theme: 'dark', completed: [1, 4] })
     )
   )
   await page.reload()
   await page.locator('main').getByRole('button', { name: 'Connect Ollama' }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.getByText('Desktop terms · Revision 2', { exact: false })).toBeVisible()
+  await expect(dialog.getByText('Desktop terms · Revision 3', { exact: false })).toBeVisible()
   const connect = dialog.getByRole('button', { name: 'Connect Ollama' })
   await expect(connect).toBeDisabled()
   await dialog.getByRole('button', { name: 'General Terms and Conditions', exact: true }).click()

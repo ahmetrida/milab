@@ -1,5 +1,7 @@
 # Model Download and Launcher Validation
 
+I, Ahmet Rida, keep the download and launcher results here so you can distinguish automated checks from a real model transfer. See [Platform Support](../SUPPORT.md) for current coverage.
+
 ## Automated Coverage
 
 The test suite passed 41 tests on the build used for this record. Fixtures covered partial runs, missing sensors, changed manifests, download consent, cancellation, recovery, and benchmarks requested during a download.

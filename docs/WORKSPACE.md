@@ -1,6 +1,6 @@
 # Browser Workspace
 
-Install Ollama and at least one local model. In a Python environment for this checkout, install the optional web dependencies and start the app:
+I, Ahmet Rida, provide this local browser workspace for testing models on your own computer. Keep it on loopback. Install Ollama and at least one local model. In a Python environment for this checkout, install the web dependencies and start the app.
 
 ```sh
 python -m pip install ".[web]"
