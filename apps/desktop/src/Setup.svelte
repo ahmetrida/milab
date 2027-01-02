@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ArrowRight, Check, LoaderCircle, Plug, Power, ArrowUpRight } from '@lucide/svelte'
   import { ui, prefs, guide, readDoc, closeDialog, object } from './store.svelte'
-  import { agreementVersion } from './preferences'
+  import { agreementLabel, agreementVersion } from './preferences'
   import OfflineDocuments from './OfflineDocuments.svelte'
   import { connect, refresh, power, external } from './runtime'
   let accepted = $derived(prefs.accepted === agreementVersion)
@@ -37,6 +37,7 @@
   </div>
   {#if ui.fault}<div role="alert" class="callout error">{ui.fault}</div>{/if}
   {#if !accepted}
+    <p class="small">{agreementLabel}. Review both documents before connecting.</p>
     <fieldset class="group checks" disabled={ui.connecting}>
       <legend class="sr">Review both documents before connecting</legend>
       <div>

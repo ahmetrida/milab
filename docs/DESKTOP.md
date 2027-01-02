@@ -122,11 +122,13 @@ If the worker already closed, the temporary notice is lost. After restoring stor
 
 Closing the window asks before stopping owned work or discarding an unsaved custom draft. Choose **Keep working** to return. Closing does not shut down Ollama. Drafts live in the open window and cannot survive an application crash.
 
-## Windows validation package
+## Windows validation packages
 
 [Windows test steps](WINDOWS-TEST.md) cover the separate unsigned development ZIP. The desktop workflow builds it only for same-repository pull requests with a head branch beginning `build/windows-validation`. The additional Windows host enables the `windows-validation` Cargo feature. Tauri uses a separate application identifier for WebView2 and single-instance handling. The worker receives a fixed test subdirectory of local app data. Missing or redirected test directories cannot fall back to ordinary history.
 
-The job stages only the host, its verified worker, guides, checksums and dependency notices. It extracts the ZIP, checks its inventory, tests real window startup, duplicate launch and recovery on a disposable runner, then retains the tested ZIP for 14 days. The CycloneDX inventory describes build inputs and includes build-time crates. Distribution, installer testing, independent licence review and code signing are separate decisions. A verified Git commit does not sign the Windows executable.
+The Windows runner opens the extracted ZIP, checks the worker, reopens a saved comparison and verifies recovery. It then rebuilds the ordinary host without the validation feature and compiles a [per-user installer](WINDOWS-INSTALLER.md) with a checksum-pinned copy of NSIS. It verifies installation, refusal to overwrite, startup, uninstall, preserved history and reinstallation on that disposable runner. Physical Windows acceptance, public distribution and signing remain separate decisions.
+
+The workflow retains the installer candidate, the test ZIP and an executable-free review archive for 14 days. `ARTIFACTS.sha256` covers both binaries. `SHA256SUMS.txt` covers each payload before installation. NSIS generates a separate uninstaller. An Actions artifact is a test output, not a published release.
 
 ## Choose a grading method
 
@@ -237,3 +239,7 @@ The Windows packaging step associates build inputs in `build-inputs.cdx.json` wi
 - The is-reference and locate-character archives declare MIT and identify their author in package metadata. The notice separates this attribution from the standard permission text.
 
 Before distribution, compare the extracted files with the package manifest, confirm runtime redistribution rights, and review the exact notices, model policies and source availability. Automated checks verify association and integrity. They cannot establish legal approval.
+
+The Windows job generates `documents/` from the desktop imports using `node windows/documents.mjs <new-directory>` in `apps/desktop`. Both Windows builds must match `windows/document-hashes.txt`. After a change, compare the rendered texts with the product, review the applicable conditions, then update the hashes. A change to either accepted text needs a new revision in `src/preferences.ts`. The app keeps the other preferences and asks again before connecting.
+
+`SOURCES.txt` lists the exact MPL source archives and Cargo checksums. `THIRD-PARTY-NOTICES.txt` includes the Python Windows conditions, OpenSSL licence and relevant package notices. The build drops system API sets and the separately installed Visual C++ runtime before fingerprinting the worker. It rejects unreviewed DLLs and changed Windows terms. Check the exact compiled assets, source obligations and redistribution rights before release.

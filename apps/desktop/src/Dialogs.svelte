@@ -23,7 +23,7 @@
     primaryOS,
     runLabel
   } from './store.svelte'
-  import { freshPreferences } from './preferences'
+  import { agreementLabel, freshPreferences } from './preferences'
   import { documents } from './documents'
   import OfflineDocuments from './OfflineDocuments.svelte'
   import { guides } from './guides'
@@ -197,6 +197,9 @@
             </p>{/if}
           <p class="small topline">Use ↑ and ↓ to select, Enter to open and Esc to dismiss.</p>
         {:else if ui.modal === 'document' && doc}
+          {#if ui.parameter === 'terms' || ui.parameter === 'usage'}
+            <p class="small">{agreementLabel}</p>
+          {/if}
           <div class="flow">
             {#each doc.sections as [heading, copy]}<h3>{heading}</h3>
               <p>{copy}</p>{/each}

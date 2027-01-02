@@ -32,6 +32,7 @@ DOCUMENTATION = (
     "docs/MODEL-CATALOGUE.md",
     "docs/SECURITY.md",
     "docs/SUPPORT.md",
+    "docs/WINDOWS-INSTALLER.md",
     "docs/WINDOWS-TEST.md",
     "docs/WINDOWS-VALIDATION.md",
     "docs/WORKSPACE.md",

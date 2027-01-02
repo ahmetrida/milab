@@ -11,7 +11,10 @@ import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from inventory import collect, DESKTOP
+if __package__:
+    from .inventory import collect, DESKTOP
+else:
+    from inventory import collect, DESKTOP
 
 NATIVE = DESKTOP / "src-tauri"
 ROOT = DESKTOP.parents[1]
@@ -74,7 +77,13 @@ def archive(stage: Path, output: Path, unpack: Path):
         raise ValueError("Extracted file inventory differs from the staged build.")
 
 
-def build(stage: Path, head: str):
+def review_documents(folder: Path) -> None:
+    expected = (DESKTOP / "windows/document-hashes.txt").read_text(encoding="ascii")
+    if len(expected.splitlines()) != 8 or checksums(folder) != expected:
+        raise ValueError("Offline documents changed. Review the wording and current agreement revision.")
+
+
+def build(stage: Path, head: str, *, compiler_notice: Path | None = None):
     if not re.fullmatch("[0-9a-f]{40}", head):
         raise ValueError("Supply the source commit of the pull request.")
     checkout = check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
@@ -89,14 +98,24 @@ def build(stage: Path, head: str):
     shutil.copyfile(host, stage / "Meridian.exe")
     shutil.copytree(worker, stage / "resources/worker")
     shutil.copyfile(ROOT / "LICENSE", stage / "LICENSE.txt")
-    shutil.copyfile(ROOT / "docs/WINDOWS-TEST.md", stage / "START-HERE.md")
-    collect(stage, TARGET)
+    docs = stage / "documents"
+    check_output(["node", "windows/documents.mjs", str(docs)], cwd=DESKTOP)
+    review_documents(docs)
+    if compiler_notice:
+        guide = "WINDOWS-INSTALLER.md"
+        description = "Windows x64 installer candidate, ordinary profile"
+    else:
+        guide = "WINDOWS-TEST.md"
+        description = "Windows x64 test ZIP, isolated profile"
+    shutil.copyfile(ROOT / "docs" / guide, stage / "START-HERE.md")
+    collect(stage, TARGET, compiler_notice=compiler_notice)
+    tree = check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=ROOT, text=True).strip()
     (stage / "BUILD.txt").write_text(
-        "Meridian Inference Lab - Windows x64 validation build\n"
-        "Unsigned, for testing only. Extract every file before opening Meridian.exe.\n"
+        f"Meridian Inference Lab - {description}\n"
+        "Unsigned. For validation only. Keep Windows security protections enabled.\n"
         "See START-HERE.md for checks, profile locations and limitations.\n\n"
         f"Source https://github.com/ahmetrida/milab/commit/{head}\n"
-        f"Tested checkout {checkout}\nTarget {TARGET}\n"
+        f"Tested checkout {checkout}\nTested tree {tree}\nTarget {TARGET}\n"
         f"Build https://github.com/ahmetrida/milab/actions/runs/{os.environ['GITHUB_RUN_ID']}\n",
         encoding="utf-8")
 

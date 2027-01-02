@@ -359,3 +359,29 @@ test('failed preference writes can be retried and resetting defaults leaves a li
   await expect(limit).toHaveValue('211')
   expect(session.errors).toEqual([])
 })
+
+test('a returning user can inspect revised terms offline before deciding', async ({ page, session }) => {
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'meridian.desktop.preferences.v1',
+      JSON.stringify({ accepted: 'local-1', theme: 'dark', completed: [1, 4] })
+    )
+  )
+  await page.reload()
+  await page.locator('main').getByRole('button', { name: 'Connect Ollama' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('Desktop terms · Revision 2', { exact: false })).toBeVisible()
+  const connect = dialog.getByRole('button', { name: 'Connect Ollama' })
+  await expect(connect).toBeDisabled()
+  await dialog.getByRole('button', { name: 'General Terms and Conditions', exact: true }).click()
+  await dialog.locator('summary').click()
+  await expect(
+    dialog.getByText(/This program is linked with and uses Microsoft Distributable Code/)
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog.getByRole('checkbox').first()).not.toBeChecked()
+  await expect(dialog.getByRole('checkbox').last()).not.toBeChecked()
+  await expect(connect).toBeDisabled()
+  await dialog.getByRole('button', { name: 'Not now' }).click()
+  expect(session.network).toEqual([])
+})

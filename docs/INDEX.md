@@ -14,6 +14,7 @@
 | [v1.0 release readiness](release/READINESS.md) | Earlier evidence, outstanding checks and known limits. |
 | [Windows launcher checklist](release/WINDOWS-CHECKLIST.md) | Test the browser workspace on a Windows PC, including GPU, offline and accessibility checks. |
 | [Windows results form](release/WINDOWS-RESULTS.md) | Record a pass, failure or blocker for each launcher check without sharing personal data. |
+| [Windows desktop installer](WINDOWS-INSTALLER.md) | Verify, install and remove the native app while keeping its ordinary profile. |
 | [Windows desktop test](WINDOWS-TEST.md) | Check the separate Meridian.exe test build with an existing local model. |
 | [Windows CLI Diagnostics](WINDOWS-VALIDATION.md) | Detailed timing, provenance, and recovery checks. |
 | [Security and Privacy](SECURITY.md) | Trust boundaries, resource limits, retention, and exports. |

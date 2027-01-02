@@ -11,6 +11,7 @@ import ssl
 from subprocess import check_output
 import sys
 import sysconfig
+import tomllib
 
 DESKTOP = Path(__file__).resolve().parents[1]
 
@@ -80,7 +81,53 @@ def notice_files(folder: Path):
                 yield path
 
 
-def collect(destination: Path, target: str) -> None:
+_OPENSSL_LICENCE = "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+_RUNTIME_DLLS = {"python312.dll", "sqlite3.dll", "libffi-8.dll", "libcrypto-3.dll", "libssl-3.dll"}
+
+
+def check_runtime(worker: Path, python_licence: Path):
+    """Stop when a runtime file or Windows redistribution notice changes."""
+    dlls = [f.name.lower() for f in worker.rglob("*") if f.suffix.lower() == ".dll"]
+    if sorted(dlls) != sorted(_RUNTIME_DLLS):
+        raise ValueError(f"Review the Windows runtime inventory: {sorted(dlls)}")
+    notice = DESKTOP / "windows/notices/python-windows-conditions.txt"
+    licence = python_licence.read_text(encoding="utf-8")
+    if notice.read_text(encoding="utf-8").strip() not in licence or "libffi - Copyright" not in licence:
+        raise ValueError("Check CPython's Windows conditions and libffi licence against the desktop text.")
+    openssl = DESKTOP / "windows/notices/OpenSSL-LICENSE.txt"
+    text = openssl.read_text(encoding="utf-8")
+    if ssl.OPENSSL_VERSION_INFO[0] != 3 or sha256(text.encode()).hexdigest() != _OPENSSL_LICENCE:
+        raise ValueError("Review the OpenSSL version and its licence.")
+    return openssl
+
+
+def source_locations(components, lock: Path):
+    """Make exact, unmodified MPL source releases and their checksums easy to find."""
+    crates = {(p["name"], p["version"]): p["checksum"]
+              for p in tomllib.loads(lock.read_text(encoding="utf-8"))["package"] if "checksum" in p}
+    lines = ["Meridian Inference Lab", "https://github.com/ahmetrida/milab",
+             "See BUILD.txt for this source revision and THIRD-PARTY-NOTICES.txt for licences.", "",
+             "Mozilla Public License 2.0 source availability",
+             "These libraries are used without modification. The source archives below are",
+             "available under the MPL 2.0. SHA-256 values come from the project's Cargo.lock.",
+             "If a link fails, contact the maintainer through the project repository.", ""]
+    for item in sorted(components, key=lambda c: c["bom-ref"]):
+        if not any("MPL-2.0" in lic["license"]["name"] for lic in item.get("licenses", [])):
+            continue
+        name, version = item["name"], item["version"]
+        if not item["bom-ref"].startswith("cargo/") or (name, version) not in crates:
+            raise ValueError("Missing MPL source archive checksum for " + item["bom-ref"])
+        lines += [name + " " + version, f"https://static.crates.io/crates/{name}/{name}-{version}.crate",
+                  "SHA-256 " + crates[name, version], ""]
+    lines += ["Runtime and packaging sources",
+              f"https://www.python.org/ftp/python/{platform.python_version()}/",
+              f"https://github.com/openssl/openssl/tree/openssl-{ssl.OPENSSL_VERSION.split()[1]}",
+              "https://www.sqlite.org/copyright.html", "https://github.com/libffi/libffi",
+              "https://pyinstaller.org/en/stable/license.html", ""]
+    return "\n".join(lines)
+
+
+def collect(destination: Path, target: str, *, compiler_notice: Path | None = None) -> None:
     components = []
     notices = defaultdict(list)
     missing = []
@@ -98,7 +145,9 @@ def collect(destination: Path, target: str) -> None:
             if text:
                 notices[text].append(f"{ref} ({file.name})")
                 found = True
-        if not found:
+        if ref.startswith("runtime/SQLite@"):
+            notices["SQLite core is dedicated to the public domain. https://www.sqlite.org/copyright.html"].append(ref)
+        elif not found:
             missing.append((ref, licence))
 
     # Include the resolved target graph, including build-time crates. This is not
@@ -123,6 +172,12 @@ def collect(destination: Path, target: str) -> None:
     if not licence.is_file():
         licence = Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"
     record("python", "CPython", platform.python_version(), "Python Software Foundation", [licence])
+    openssl = check_runtime(destination / "resources/worker", licence)
+    record("runtime", "OpenSSL", ssl.OPENSSL_VERSION.split()[1], "Apache-2.0", [openssl])
+    record("runtime", "SQLite", sqlite3.sqlite_version, "Public domain", [])
+    record("runtime", "libffi", "CPython-bundled", "MIT", [licence])
+    if compiler_notice:
+        record("packager", "NSIS", "3.13", "Zlib", [compiler_notice])
     builder = distribution("pyinstaller")
     record("pypi", "PyInstaller", builder.version, "GPL with bootloader exception",
            [builder.locate_file(i) for i in builder.files if i.name == "COPYING.txt"])
@@ -130,6 +185,10 @@ def collect(destination: Path, target: str) -> None:
     for ref, licence in missing:
         origin, text = reviewed_notice(ref, licence, notices)
         notices[text].append(f"{ref} ({origin})")
+    sources = source_locations(components, DESKTOP / "src-tauri/Cargo.lock")
+    if compiler_notice:
+        sources += "https://github.com/tauri-apps/binary-releases/releases/tag/nsis-3.13\n"
+    (destination / "SOURCES.txt").write_text(sources, encoding="utf-8")
     bom = {"bomFormat": "CycloneDX", "specVersion": "1.5", "version": 1,
            "metadata": {"component": {"type": "application", "name": "Meridian Inference Lab",
                                       "version": npm["version"]}},
@@ -142,7 +201,8 @@ def collect(destination: Path, target: str) -> None:
         output.write(f"Build interpreter libraries: {ssl.OPENSSL_VERSION}, SQLite {sqlite3.sqlite_version}.\n"
                      "OpenSSL 3 uses Apache-2.0. SQLite core is in the public domain.\n"
                      "See the CPython notices for libffi and SHA256SUMS.txt for the exact files.\n"
-                     "Review Microsoft runtime redistribution terms separately before distribution.\n"
-                     "WebView2 Runtime, Ollama and model weights are installed separately.\n")
+                     "See SOURCES.txt for MPL 2.0 source archives and checksums.\n"
+                     "CPython includes additional Windows conditions for linked Microsoft code.\n"
+                     "The system UCRT, x64 VC runtime, WebView2 Runtime, Ollama and model weights are separate.\n")
         for notice, names in notices.items():
             output.write("\n" + "-" * 72 + "\n" + "\n".join(sorted(names)) + "\n\n" + notice + "\n")
