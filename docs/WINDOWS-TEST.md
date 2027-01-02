@@ -2,6 +2,10 @@
 
 This unsigned x64 development build is for a short check on your own PC. It runs from an extracted folder and uses your existing Ollama installation. The test can briefly increase CPU, GPU and memory use. Save other work and avoid running another model at the same time. You do not need administrator access, a development toolchain or another model.
 
+Use Windows 11 x64 with WebView2 Runtime and the Microsoft Visual C++ v14 x64 runtime already present. The test ZIP uses its own profile. Do not install prerequisites or switch profiles just to perform a test. The [Windows Installer Guide](https://github.com/ahmetrida/milab/blob/main/docs/WINDOWS-INSTALLER.md) covers the ordinary app separately.
+
+Read the eight documents and the test package notices in the matching `Meridian-Windows-review.zip` before running the program. Check the review archive against its SHA-256 in the successful Windows job. These files are also included in the extracted app. Revision 2 asks for a new decision before connecting even if you previously accepted revision 1.
+
 ## 1. Check your existing model
 
 Open **Start**, type **PowerShell** and open it normally. Run these lines one at a time.

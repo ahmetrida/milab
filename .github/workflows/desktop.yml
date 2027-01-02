@@ -36,7 +36,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: '3.12'
+          # The last Windows 3.12 installer bundles an unsupported OpenSSL branch.
+          python-version: ${{ runner.os == 'Windows' && '3.14.11' || '3.12' }}
       - name: Install the locked worker builder
         run: >-
           python -m pip install --only-binary=:all: --require-hashes
@@ -99,11 +100,39 @@ jobs:
         env:
           SOURCE_COMMIT: ${{ github.event.pull_request.head.sha }}
         run: python apps/desktop/windows/portable.py
+      - name: Build the ordinary desktop without the test profile
+        id: standard
+        if: steps.exercised.outcome == 'success'
+        working-directory: apps/desktop/src-tauri
+        run: cargo build --release --locked
+      - name: Install, reopen, uninstall and reinstall on the disposable runner
+        id: setup
+        if: steps.standard.outcome == 'success'
+        env:
+          SOURCE_COMMIT: ${{ github.event.pull_request.head.sha }}
+          MERIDIAN_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python apps/desktop/windows/installer.py
       - name: Store the tested Windows ZIP for 14 days
-        if: success() && steps.exercised.outcome == 'success'
+        if: success() && steps.setup.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: ${{ runner.temp }}/Meridian-Windows-x64-test.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - name: Store the unsigned installer candidate for 14 days
+        if: success() && steps.setup.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/Meridian-*-windows-x64-setup.exe
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - name: Store the pre-install review documents and checksums
+        if: success() && steps.setup.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/Meridian-Windows-review.zip
           archive: false
           if-no-files-found: error
           retention-days: 14

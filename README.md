@@ -99,7 +99,7 @@ Open [Local Workspace](http://127.0.0.1:8765/). Keep it on this computer. Press 
 <details open>
 <summary><strong>Option B · Native Desktop</strong></summary>
 
-Follow the [Desktop Build Guide](docs/DESKTOP.md) for Windows, macOS or Linux. The desktop build uses Python 3.12, Node.js 24 and Rust. The Windows [Desktop Test Guide](docs/WINDOWS-TEST.md) covers the separate test profile.
+Follow the [Desktop Build Guide](docs/DESKTOP.md) for Windows, macOS or Linux. The desktop build needs Node.js 24, Rust and the Python version listed for your platform. The Windows [Desktop Test Guide](docs/WINDOWS-TEST.md) covers the separate test profile.
 
 </details>
 

@@ -27,7 +27,7 @@ user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 
 
-def window(pid: int):
+def window(pid: int, validation: bool):
     found = []
 
     @visit_type
@@ -37,7 +37,7 @@ def window(pid: int):
         if pid == owner.value and user32.IsWindowVisible(handle):
             title = ctypes.create_unicode_buffer(512)
             user32.GetWindowTextW(handle, title, len(title))
-            if "Windows test build" in title.value:
+            if "Meridian Inference Lab" in title.value and ("Windows test build" in title.value) == validation:
                 found.append(handle)
         return True
 
@@ -58,7 +58,7 @@ def reached(path: Path, key: str | None):
         return False
 
 
-def launch(exe: Path, home: Path, history: Path, key=None):
+def launch(exe: Path, home: Path, history: Path, key=None, *, validation=True):
     env = {**os.environ, "LOCALAPPDATA": str(home)}
     app = subprocess.Popen([str(exe)], env=env, cwd=home)
     try:
@@ -66,11 +66,11 @@ def launch(exe: Path, home: Path, history: Path, key=None):
         while monotonic() < deadline:
             if app.poll() is not None:
                 raise RuntimeError(f"Test window exited before opening history ({app.returncode}).")
-            handle = window(app.pid)
+            handle = window(app.pid, validation)
             if handle and reached(history, key):
                 if key is None:
                     subprocess.run([str(exe)], cwd=home, env=env, check=True, timeout=20)
-                    if window(app.pid) != handle:
+                    if window(app.pid, validation) != handle:
                         raise RuntimeError("The second launch lost the original test window.")
                 # Send a normal close request to this exact process and window only.
                 if not user32.PostMessageW(handle, 0x0010, 0, 0):
@@ -79,7 +79,7 @@ def launch(exe: Path, home: Path, history: Path, key=None):
                     raise RuntimeError("Desktop did not exit cleanly.")
                 return
             sleep(.25)
-        raise TimeoutError(f"Windows startup timed out. Window found {bool(window(app.pid))}, "
+        raise TimeoutError(f"Windows startup timed out. Window found {bool(window(app.pid, validation))}, "
                            f"test history ready {reached(history, key)}.")
     finally:
         if app.poll() is None:

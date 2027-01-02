@@ -4,21 +4,23 @@ The desktop application combines a Svelte 5 interface, a Tauri 2 host and the sa
 
 ## Before you start
 
-Use a clean checkout and a test OS account when working with disposable data. A normal desktop launch uses the existing local profile. Keep older builds closed. Build on the target operating system with Python 3.12, Node.js 24 with npm, stable Rust and the [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/). Windows needs MSVC build tools, the Windows SDK and WebView2. macOS needs the Xcode command line tools. On Ubuntu 24.04, install the WebKitGTK 4.1, GTK 3 and librsvg development packages.
+Use a clean checkout and a test OS account when working with disposable data. A normal desktop launch uses the existing local profile. Keep older builds closed. Build on the target operating system with Node.js 24, npm, stable Rust and the [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/). Windows needs MSVC build tools, the Windows SDK and WebView2. macOS needs the Xcode command line tools. On Ubuntu 24.04, install the WebKitGTK 4.1, GTK 3 and librsvg development packages.
 
 Install build dependencies from the repository root. You can create a virtual environment on Windows without changing PowerShell's execution policy.
 
 ```powershell
-py -3.12 -m venv .venv
+py -3.14 -m venv .venv
 $env:Path = "$PWD\.venv\Scripts;$env:Path"
 python --version
 ```
 
-Expect Python 3.12. On macOS or Linux, use `python3.12 -m venv .venv` followed by `source .venv/bin/activate`.
+Windows packaging uses **CPython 3.14.11 x64** with OpenSSL 3.5.10 LTS and SQLite 3.50.4. Check the patch number before building. The Windows 3.12.10 installer ships an older OpenSSL branch that no longer has standard support. End users of the packaged desktop do not need a separate Python installation.
+
+On macOS or Linux, use `python3.12 -m venv .venv` followed by `source .venv/bin/activate`.
 
 ## Build the worker
 
-Use a fresh, activated Python 3.12 virtual environment in the repository root.
+Use the fresh, activated virtual environment in the repository root.
 
 ```sh
 python -m pip install --only-binary=:all: --require-hashes -r apps/desktop/worker/requirements.txt
@@ -122,11 +124,13 @@ If the worker already closed, the temporary notice is lost. After restoring stor
 
 Closing the window asks before stopping owned work or discarding an unsaved custom draft. Choose **Keep working** to return. Closing does not shut down Ollama. Drafts live in the open window and cannot survive an application crash.
 
-## Windows validation package
+## Windows validation packages
 
 [Windows test steps](WINDOWS-TEST.md) cover the separate unsigned development ZIP. The desktop workflow builds it only for same-repository pull requests with a head branch beginning `build/windows-validation`. The additional Windows host enables the `windows-validation` Cargo feature. Tauri uses a separate application identifier for WebView2 and single-instance handling. The worker receives a fixed test subdirectory of local app data. Missing or redirected test directories cannot fall back to ordinary history.
 
-The job stages only the host, its verified worker, guides, checksums and dependency notices. It extracts the ZIP, checks its inventory, tests real window startup, duplicate launch and recovery on a disposable runner, then retains the tested ZIP for 14 days. The CycloneDX inventory describes build inputs and includes build-time crates. Distribution, installer testing, independent licence review and code signing are separate decisions. A verified Git commit does not sign the Windows executable.
+The Windows runner opens the extracted ZIP, checks the worker, reopens a saved comparison and verifies recovery. It then rebuilds the ordinary host without the validation feature and compiles a [per-user installer](WINDOWS-INSTALLER.md) with a checksum-pinned copy of NSIS. It verifies installation, refusal to overwrite, startup, uninstall, preserved history and reinstallation on that disposable runner. Physical Windows acceptance, public distribution and signing remain separate decisions.
+
+The workflow retains the installer candidate, the test ZIP and an executable-free review archive for 14 days. `ARTIFACTS.sha256` covers both binaries. `SHA256SUMS.txt` covers each payload before installation. NSIS generates a separate uninstaller. An Actions artifact is a test output, not a published release.
 
 ## Choose a grading method
 
@@ -237,3 +241,7 @@ The Windows packaging step associates build inputs in `build-inputs.cdx.json` wi
 - The is-reference and locate-character archives declare MIT and identify their author in package metadata. The notice separates this attribution from the standard permission text.
 
 Before distribution, compare the extracted files with the package manifest, confirm runtime redistribution rights, and review the exact notices, model policies and source availability. Automated checks verify association and integrity. They cannot establish legal approval.
+
+The Windows job generates `documents/` from the desktop imports using `node windows/documents.mjs <new-directory>` in `apps/desktop`. Both Windows builds must match `windows/document-hashes.txt`. After a change, compare the rendered texts with the product, review the applicable conditions, then update the hashes. A change to either accepted text needs a new revision in `src/preferences.ts`. The app keeps the other preferences and asks again before connecting.
+
+`SOURCES.txt` lists the exact MPL source archives and Cargo checksums. `THIRD-PARTY-NOTICES.txt` includes the Python Windows conditions, OpenSSL licence and relevant package notices. The Windows SDK's WebView2 loader has its own licence and notices alongside the Rust bindings. Verify its x64 static library against the exact Microsoft NuGet package in `SOURCES.txt` when updating. The build drops system API sets and the separately installed Visual C++ runtime before fingerprinting the worker. It rejects changes to runtime versions, the DLL list or Windows terms. Update the Windows interpreter pin, checks and notices together. Check the exact compiled assets, source obligations and redistribution rights before release.
